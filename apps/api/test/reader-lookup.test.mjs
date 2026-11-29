@@ -17,8 +17,9 @@ describe('reader text lookup', () => {
     assert.match(daily.message, /separate from the monthly character counter/);
     const rate = googleTranslationFailure(403, 'User Rate Limit Exceeded');
     assert.equal(rate.statusCode, 429);
-    assert.match(rate.message, /wait a few minutes/);
-    assert.match(googleTranslationFailure(429).message, /limiting translation requests/);
+    assert.match(rate.message, /project rate limit/);
+    assert.match(rate.message, /first word after a long pause/);
+    assert.match(googleTranslationFailure(429).message, /project rate limit/);
     assert.equal(googleTranslationFailure(503).statusCode, 503);
     assert.match(googleTranslationFailure(403, 'API key invalid').message, /API key or billing/);
   });

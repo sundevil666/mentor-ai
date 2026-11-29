@@ -17,7 +17,7 @@ export function googleTranslationFailure(status: number, reason = ''): ReaderTra
     return new ReaderTranslationError('The Google Cloud project reached its daily translation limit. This is separate from the monthly character counter shown here. Translation should return after the project limit resets.', 429);
   }
   if (status === 429 || (status === 403 && /rate limit|rate.?limit|per.minute|too many requests/i.test(reason))) {
-    return new ReaderTranslationError('Google is limiting translation requests right now. This is separate from the monthly character counter shown here. Please wait a few minutes before trying again.', 429);
+    return new ReaderTranslationError('Google Cloud is rejecting translation requests because of a project rate limit. This is separate from the monthly counter. If it happens on the first word after a long pause, check the project translation quotas and billing settings; repeated retries will not help.', 429);
   }
   if (status === 403 && /quota|limit/i.test(reason)) {
     return new ReaderTranslationError('A Google Cloud project translation limit was reached. It is separate from the monthly character counter shown here. Check the project quotas if this continues.', 429);
