@@ -30,6 +30,10 @@ Give lessons a recommended study window and effort level based on the learner's 
 
 When the learner can request a new batch only on weekends, plan enough short lessons for the coming week, then revise the following batch size from actual completions and independent checkpoint results. Keep a weekend minimum small. State a concrete recommendation for today when practice is due; clear any urgent visual signal as soon as the recorded daily minimum is met. Never treat an unopened lesson or an assisted completion as proof of inability or mastery.
 
+Use the connected work schedule and comparable completed sessions to estimate today's capacity. A strong observed window should surface a substantive lesson even if a static weekday label suggests review; commute, work, post-shift recovery, and a learner-marked force majeure can call for a short minimum. Record the best completed exercise count in comparable shift and time windows as a capacity signal, separate from unaided answer quality. Missing history must not automatically lower difficulty. Recompute the recommendation when the shift or day changes, while keeping every lesson available.
+
+Keep workload capacity and skill mastery separate. For recent exercise evidence, report the latest completed result for each lesson step and count a correct answer with no model reveal as independent; a correct answer after a reveal is assisted practice. Use that rate and a later mixed checkpoint to choose the next batch's difficulty. Use completed exercise count in comparable shift windows to find the learner's demonstrated productive capacity. Do not use either metric alone to label an unobserved day as lazy or a difficult lesson as too hard.
+
 ## Lesson response controls
 
 Never require the learner to type an answer in a lesson. Every answer step must use exactly one of these response modes:

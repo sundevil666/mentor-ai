@@ -17,6 +17,14 @@
         <section v-else-if="!appStore.session" key="choice" class="learning-start">
           <template v-if="selectedLessonLibrary === 'home'">
           <HomeLearningBalance />
+          <section class="home-capacity" aria-label="Рекомендация нагрузки на сегодня">
+            <div>
+              <strong>Сегодня: {{ capacity.level === 'high' ? 'содержательный урок' : capacity.level === 'medium' ? 'средний урок' : 'короткий минимум' }}</strong>
+              <p>{{ capacity.reason }}<template v-if="capacity.comparableSessions"> Похожих завершённых занятий: {{ capacity.comparableSessions }}.</template><template v-if="independentPractice.total"> Без образца: {{ independentPractice.independent }}/{{ independentPractice.total }} шагов.</template></p>
+            </div>
+            <q-btn v-if="capacityLesson" color="primary" no-caps :label="`Начать: ${capacityLesson.title}`" @click="startLibraryLesson(capacityLesson)" />
+            <q-btn flat no-caps :label="capacityOverride ? 'Силы появились' : 'Сегодня форс-мажор'" @click="toggleCapacityOverride" />
+          </section>
           <HomeMentorAdvice :statistics="appStore.statisticsSnapshots" :student-id="appStore.studentId" />
 
           <section class="home-work-lists" aria-label="Your learning lists">
@@ -773,6 +781,8 @@ import { belongsToRequiredLessons, belongsToStartedLessons } from 'src/services/
 import { selectUnfinishedStartedContent, type StartedContentState } from 'src/services/home-started-content';
 import { listPersonalBooks, type PersonalBook } from 'src/services/personal-book-library';
 import HomeLearningBalance from 'src/components/HomeLearningBalance.vue';
+import { lessonEffort, recommendLessonCapacity, summarizeIndependentPractice } from 'src/services/lesson-capacity';
+import { mentorDb } from 'src/services/indexed-db';
 import HomeMentorAdvice from 'src/components/HomeMentorAdvice.vue';
 import ContentMentorFeedback from 'src/components/ContentMentorFeedback.vue';
 import {
@@ -1182,8 +1192,36 @@ const optionList = computed(
   () => currentExercise.value?.options?.map((option) => ({ label: option, value: option })) ?? [],
 );
 const currentSuggestion = computed(() =>
-  createCurrentActivitySuggestion(appStore.preferredWorkShift, appStore.activitySnapshots, new Date(), appStore.myShiftActivity),
+  createCurrentActivitySuggestion(appStore.preferredWorkShift, appStore.activitySnapshots, capacityNow.value, appStore.myShiftActivity),
 );
+const capacityNow = ref(new Date());
+const capacityOverride = ref(false);
+const independentPractice = ref({ independent: 0, total: 0 });
+const capacityKey = computed(() => `mentor-ai:capacity-override:${appStore.studentId}:${capacityNow.value.toLocaleDateString('sv-SE')}`);
+const capacity = computed(() => recommendLessonCapacity(currentSuggestion.value, appStore.activitySnapshots, appStore.statisticsSnapshots, capacityOverride.value ? 'recovery' : null, capacityNow.value));
+const capacityLesson = computed(() => {
+  const available = generatedHomeLessons.value.filter((lesson) => lessonProgressState(lesson.templateKey) !== 'completed');
+  const preferred = available.filter((lesson) => lessonEffort(lesson.recommendedStudyWindow) === capacity.value.level);
+  const pool = preferred.length ? preferred : capacity.value.level === 'high' ? available.filter((lesson) => lessonEffort(lesson.recommendedStudyWindow) !== 'recovery') : available;
+  return pool.sort((left, right) => {
+    const leftPriority = newLessonCatalog.value.find((item) => (item.lessonTemplateKey ?? item.id) === left.templateKey)?.priority ?? 0;
+    const rightPriority = newLessonCatalog.value.find((item) => (item.lessonTemplateKey ?? item.id) === right.templateKey)?.priority ?? 0;
+    return rightPriority - leftPriority || right.addedAt.localeCompare(left.addedAt);
+  })[0] ?? null;
+});
+function toggleCapacityOverride() {
+  capacityOverride.value = !capacityOverride.value;
+  try { if (capacityOverride.value) localStorage.setItem(capacityKey.value, 'recovery'); else localStorage.removeItem(capacityKey.value); } catch { /* Current view still responds. */ }
+}
+async function refreshIndependentPractice() {
+  try {
+    const db = await mentorDb;
+    const records = await db.getAll('concept-evidence') as Array<{ studentId: string; createdAt: string; results: import('@mentor-ai/shared').ExerciseResult[] }>;
+    independentPractice.value = summarizeIndependentPractice(records.filter((record) => record.studentId === appStore.studentId && record.createdAt >= new Date(capacityNow.value.getTime() - 30 * 86400000).toISOString()));
+  } catch { independentPractice.value = { independent: 0, total: 0 }; }
+}
+watch(() => appStore.statisticsSnapshots.length, () => { void refreshIndependentPractice(); });
+let capacityTimer: ReturnType<typeof setInterval> | undefined;
 const trainingLibraries: Record<DashboardTrainingCategory, {
   label: string;
   title: string;
@@ -1635,9 +1673,18 @@ async function refreshNewLessonCatalog() {
 }
 
 onMounted(async () => {
+  try { capacityOverride.value = localStorage.getItem(capacityKey.value) === 'recovery'; } catch { /* Storage can be unavailable. */ }
+  capacityTimer = setInterval(() => {
+    const previousDay = capacityNow.value.toLocaleDateString('sv-SE');
+    capacityNow.value = new Date();
+    if (capacityNow.value.toLocaleDateString('sv-SE') !== previousDay) {
+      try { capacityOverride.value = localStorage.getItem(capacityKey.value) === 'recovery'; } catch { capacityOverride.value = false; }
+    }
+  }, 60_000);
   if (!appStore.isHydrated) {
     await appStore.hydrate();
   }
+  await refreshIndependentPractice();
   await refreshNewLessonCatalog();
   await refreshStartedContent();
   await refreshLessonProgressStates();
@@ -1659,6 +1706,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  clearInterval(capacityTimer);
   clearTimeout(offlineLibraryRefreshTimer);
   stopListeningAudio();
   stopDialogueSpeechRecording();
