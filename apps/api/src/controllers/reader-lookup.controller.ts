@@ -3,7 +3,7 @@ import { getPostgresPool } from '../repositories/postgres-client.js';
 import { learningStateRepository } from '../repositories/learning-state.repository.js';
 import { listPersonalReadingBookVersions, synchronizePersonalReadingBooks as exchangePersonalReadingBooks } from '../services/personal-reading-books.service.js';
 import type { RequestHandler } from 'express';
-import { lookupReaderPhonetic, lookupReaderText } from '../services/reader-lookup.service.js';
+import { lookupReaderPhonetic, lookupReaderText, ReaderTranslationError } from '../services/reader-lookup.service.js';
 import type { PersonalReadingBookArchive, ReaderVocabularyItem, ReadingTranscriptChunk } from '@mentor-ai/shared';
 import { learningStateService } from '../services/learning-state.service.js';
 import { getTranslationUsage, synchronizeTranslationUsageDevice, TranslationLimitError } from '../services/translation-usage.service.js';
@@ -15,7 +15,7 @@ export const translateReaderText: RequestHandler = async (req, res, _next) => {
     res.json({ data: await lookupReaderText(req.body?.text) });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Translation is unavailable right now.';
-    const status = error instanceof TranslationLimitError ? 429 : message.startsWith('Select ') ? 400 : 502;
+    const status = error instanceof ReaderTranslationError ? error.statusCode : error instanceof TranslationLimitError ? 429 : message.startsWith('Select ') ? 400 : 502;
     res.status(status).json({ data: { message } });
   }
 };

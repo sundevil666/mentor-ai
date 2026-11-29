@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { convertArpabetToIpa, lookupReaderPhonetic, lookupReaderText, normalizeLookupText } from '../dist/services/reader-lookup.service.js';
+import { convertArpabetToIpa, googleTranslationFailure, lookupReaderPhonetic, lookupReaderText, normalizeLookupText } from '../dist/services/reader-lookup.service.js';
 import {
   countTranslationCharacters,
   createTranslationUsage,
@@ -10,6 +10,12 @@ import {
 } from '../dist/services/translation-usage.service.js';
 
 describe('reader text lookup', () => {
+  it('distinguishes Google quota failures from temporary provider errors', () => {
+    assert.equal(googleTranslationFailure(403, 'Daily Limit Exceeded').statusCode, 429);
+    assert.equal(googleTranslationFailure(429).statusCode, 429);
+    assert.equal(googleTranslationFailure(503).statusCode, 503);
+    assert.equal(googleTranslationFailure(403, 'API key invalid').statusCode, 503);
+  });
   it('normalizes selected words and phrases before translation', () => {
     assert.equal(normalizeLookupText('  could\n  you   help  '), 'could you help');
     assert.equal(normalizeLookupText(null), '');

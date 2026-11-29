@@ -5,6 +5,19 @@ const googleTranslateUrl = 'https://translation.googleapis.com/language/translat
 const dictionaryUrl = 'https://api.dictionaryapi.dev/api/v2/entries/en';
 const datamuseUrl = 'https://api.datamuse.com/words';
 const phoneticCache = new Map<string, string | null>();
+export class ReaderTranslationError extends Error {
+  constructor(message: string, public readonly statusCode: number) {
+    super(message);
+    this.name = 'ReaderTranslationError';
+  }
+}
+
+export function googleTranslationFailure(status: number, reason = ''): ReaderTranslationError {
+  if (status === 429 || (status === 403 && /quota|limit|rate/i.test(reason))) {
+    return new ReaderTranslationError('Google translation quota or rate limit has been reached. Please try again later; signing in again will not help.', 429);
+  }
+  return new ReaderTranslationError('Google translation is temporarily unavailable. Please try again later.', 503);
+}
 const arpabetToIpa: Record<string, string> = {
   AA: 'ɑ', AE: 'æ', AH: 'ʌ', AO: 'ɔ', AW: 'aʊ', AY: 'aɪ', B: 'b', CH: 'tʃ', D: 'd', DH: 'ð',
   EH: 'ɛ', ER: 'ɝ', EY: 'eɪ', F: 'f', G: 'ɡ', HH: 'h', IH: 'ɪ', IY: 'i', JH: 'dʒ', K: 'k', L: 'l',
@@ -33,13 +46,17 @@ export async function lookupReaderText(rawText: unknown): Promise<ReaderTextLook
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
       body: JSON.stringify({ q: text, source: 'en', target: 'ru', format: 'text' }),
     });
-    if (!response.ok) throw new Error('Google translation request failed.');
+    if (!response.ok) {
+      const body = await response.json().catch(() => null) as { error?: { message?: string; errors?: Array<{ reason?: string }> } } | null;
+      const reason = [body?.error?.message, ...(body?.error?.errors?.map((item) => item.reason) ?? [])].filter(Boolean).join(' ');
+      throw googleTranslationFailure(response.status, reason);
+    }
     const body = await response.json() as { data?: { translations?: Array<{ translatedText?: string }> } };
     translation = decodeHtml(body.data?.translations?.[0]?.translatedText ?? '').trim();
     if (!translation) throw new Error('Google returned an empty translation.');
   } catch (error) {
-    if (error instanceof Error && error.message === 'Google returned an empty translation.') throw error;
-    throw new Error('Google translation request failed.');
+    if (error instanceof ReaderTranslationError) throw error;
+    throw new ReaderTranslationError('Google translation is temporarily unavailable. Please try again later.', 503);
   }
 
   return {

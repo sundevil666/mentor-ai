@@ -1782,7 +1782,7 @@ function showReaderLookupError(error: unknown) {
     readerLookupError.value = message;
     readerLookupRetryAvailable.value = false;
   } else if (/HTTP 5\d\d\b/.test(message)) {
-    readerLookupError.value = 'The translation service has a temporary problem. Please wait a little and try again. Signing in again will not fix this server error.';
+    readerLookupError.value = 'Translation failed on the server. This may be a temporary service problem or a translation provider limit. Please try again later; signing in again will not help.';
     readerLookupRetryAvailable.value = true;
   } else if (error instanceof TypeError) {
     readerLookupError.value = 'Could not connect to the translation service. Check your internet connection and try again.';
