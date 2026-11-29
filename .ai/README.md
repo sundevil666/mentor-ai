@@ -20,6 +20,14 @@ Mentor AI is a Russian-English learning application. All learner-facing lesson c
 
 Never introduce Slovak or any other third language into learner-facing content unless the user explicitly requests that language for a specific task. Do not use the device locale, the user's location, or nearby-language vocabulary as a reason to substitute another language. Before delivering lesson-related changes, search every changed lesson and template for unintended third-language text and verify that translation tasks have the correct Russian source and English answer.
 
+## Mentor-led lesson planning
+
+Before planning a personalized lesson, read `.ai/private/README_ENGLISH_LESSON_WORKFLOW.md` and refresh the available learning evidence in its required order. Analyze results, activity, recent lessons, and prerequisite skills together. Treat a learner's requested topic as useful input, while taking responsibility for recommending the next topic, lesson length, difficulty, and timing. Explain a different recommendation briefly and concretely when the evidence supports it. Do not infer mastery or lack of motivation from a single result or a quiet day.
+
+Teach the intended meaning and use of a construction, not just its answer pattern. Keep explanations short: what a speaker means, when to use it, a compact formula, and one natural example. When nearby constructions are easily confused, add one contrasting example that makes the choice clear. For example, distinguish a real possibility (`If it rains, I'll stay home`) from an imagined situation (`If it rained, I would stay home`); explain `would` as part of that imagined result, not as a synonym for every conditional sentence. Then test the choice in a new context without showing the model answer first.
+
+Give lessons a recommended study window and effort level based on the learner's actual activity pattern. Schedule demanding new concepts for more engaged days and offer shorter review or listening practice on lower-energy days, including weekends when supported by the learner's pattern. Keep the recommendation flexible: a lesson remains available outside its suggested window. Use observed starts, completions, time spent, hints, answer reveals, retries, and spaced-checkpoint results where available. Distinguish missing data from weak performance. Propose a small new metric or diagnostic exercise when it would resolve a specific uncertainty; collect only what is needed and keep individual results private.
+
 ## Lesson response controls
 
 Never require the learner to type an answer in a lesson. Every answer step must use exactly one of these response modes:
