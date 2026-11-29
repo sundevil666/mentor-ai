@@ -13,8 +13,17 @@ export class ReaderTranslationError extends Error {
 }
 
 export function googleTranslationFailure(status: number, reason = ''): ReaderTranslationError {
-  if (status === 429 || (status === 403 && /quota|limit|rate/i.test(reason))) {
-    return new ReaderTranslationError('Google translation quota or rate limit has been reached. Please try again later; signing in again will not help.', 429);
+  if (status === 403 && /daily limit|daily quota|day.*quota/i.test(reason)) {
+    return new ReaderTranslationError('The Google Cloud project reached its daily translation limit. This is separate from the monthly character counter shown here. Translation should return after the project limit resets.', 429);
+  }
+  if (status === 429 || (status === 403 && /rate limit|rate.?limit|per.minute|too many requests/i.test(reason))) {
+    return new ReaderTranslationError('Google is limiting translation requests right now. This is separate from the monthly character counter shown here. Please wait a few minutes before trying again.', 429);
+  }
+  if (status === 403 && /quota|limit/i.test(reason)) {
+    return new ReaderTranslationError('A Google Cloud project translation limit was reached. It is separate from the monthly character counter shown here. Check the project quotas if this continues.', 429);
+  }
+  if (status === 403) {
+    return new ReaderTranslationError('Google Cloud rejected the translation request. The project API key or billing settings may need attention; the monthly character counter does not explain this error.', 503);
   }
   return new ReaderTranslationError('Google translation is temporarily unavailable. Please try again later.', 503);
 }

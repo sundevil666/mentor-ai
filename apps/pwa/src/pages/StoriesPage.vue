@@ -498,7 +498,7 @@
 
           <div class="personal-reader__translation-usage" aria-label="Google translation monthly usage">
             <div class="personal-reader__translation-usage-heading">
-              <span>Google translation this month</span>
+              <span>App translation counter this month</span>
               <strong v-if="translationUsage">{{ formatCharacterCount(translationUsage.usedCharacters) }} / {{ formatCharacterCount(translationUsage.limitCharacters) }} characters</strong>
             </div>
             <q-linear-progress v-if="translationUsage" rounded size="7px" :value="translationUsageRatio" :color="translationUsageColor" track-color="grey-4" />

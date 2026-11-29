@@ -11,10 +11,16 @@ import {
 
 describe('reader text lookup', () => {
   it('distinguishes Google quota failures from temporary provider errors', () => {
-    assert.equal(googleTranslationFailure(403, 'Daily Limit Exceeded').statusCode, 429);
-    assert.equal(googleTranslationFailure(429).statusCode, 429);
+    const daily = googleTranslationFailure(403, 'Daily Limit Exceeded');
+    assert.equal(daily.statusCode, 429);
+    assert.match(daily.message, /daily translation limit/);
+    assert.match(daily.message, /separate from the monthly character counter/);
+    const rate = googleTranslationFailure(403, 'User Rate Limit Exceeded');
+    assert.equal(rate.statusCode, 429);
+    assert.match(rate.message, /wait a few minutes/);
+    assert.match(googleTranslationFailure(429).message, /limiting translation requests/);
     assert.equal(googleTranslationFailure(503).statusCode, 503);
-    assert.equal(googleTranslationFailure(403, 'API key invalid').statusCode, 503);
+    assert.match(googleTranslationFailure(403, 'API key invalid').message, /API key or billing/);
   });
   it('normalizes selected words and phrases before translation', () => {
     assert.equal(normalizeLookupText('  could\n  you   help  '), 'could you help');
