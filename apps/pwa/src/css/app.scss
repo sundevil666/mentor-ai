@@ -1864,6 +1864,9 @@ body.body--dark .training-library-card--completed .training-library-card__status
 .home-capacity > div { flex: 1 1 250px; min-width: 0; }
 .home-capacity strong { font-size: 1.05rem; }
 .home-capacity p { margin: 4px 0 0; color: var(--app-muted-strong); line-height: 1.4; }
+.lesson-choice-dialog { width: min(440px, calc(100vw - 32px)); }
+.lesson-choice-dialog__options { display: grid; gap: 10px; }
+.lesson-choice-dialog__options .q-btn { min-height: 48px; white-space: normal; }
 .home-work-tabs { background: color-mix(in srgb, var(--app-surface) 92%, #e2e8f0); min-height: 54px; padding: 5px; }
 .home-work-tabs .q-tab { border-radius: 14px; color: var(--app-text-muted); font-weight: 800; margin: 2px; min-height: 42px; }
 .home-work-tabs .q-tab--active { background: var(--app-surface); box-shadow: 0 5px 16px rgba(30, 41, 59, .13); color: var(--app-text-strong); }

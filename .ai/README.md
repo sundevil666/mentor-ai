@@ -34,6 +34,8 @@ Use the connected work schedule and comparable completed sessions to estimate to
 
 Keep workload capacity and skill mastery separate. For recent exercise evidence, report the latest completed result for each lesson step and count a correct answer with no model reveal as independent; a correct answer after a reveal is assisted practice. Use that rate and a later mixed checkpoint to choose the next batch's difficulty. Use completed exercise count in comparable shift windows to find the learner's demonstrated productive capacity. Do not use either metric alone to label an unobserved day as lazy or a difficult lesson as too hard.
 
+Work shifts can change energy and available study windows; take the synchronized schedule into account when choosing the batch mix, never as a fixed rule that automatically lowers the learner's level. A week with uncertain energy may warrant extra optional light lessons alongside the normal progression, for example seven ordinary and three light choices instead of seven total. Recalculate the count and mix from the next week's actual activity. Before starting a personalized lesson when both effort levels exist in its batch, ask the learner to choose an ordinary or light lesson. Show the specific title and estimated duration for each choice, keep both available, and preserve progress when the learner resumes an existing session.
+
 ## Lesson response controls
 
 Never require the learner to type an answer in a lesson. Every answer step must use exactly one of these response modes:

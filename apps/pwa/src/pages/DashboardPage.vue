@@ -22,7 +22,7 @@
               <strong>Сегодня: {{ capacity.level === 'high' ? 'содержательный урок' : capacity.level === 'medium' ? 'средний урок' : 'короткий минимум' }}</strong>
               <p>{{ capacity.reason }}<template v-if="capacity.comparableSessions"> Похожих завершённых занятий: {{ capacity.comparableSessions }}.</template><template v-if="independentPractice.total"> Без образца: {{ independentPractice.independent }}/{{ independentPractice.total }} шагов.</template></p>
             </div>
-            <q-btn v-if="capacityLesson" color="primary" no-caps :label="`Начать: ${capacityLesson.title}`" @click="startLibraryLesson(capacityLesson)" />
+            <q-btn v-if="capacityLesson" color="primary" no-caps :label="`Начать: ${capacityLesson.title}`" @click="offerLessonChoice(capacityLesson)" />
             <q-btn flat no-caps :label="capacityOverride ? 'Силы появились' : 'Сегодня форс-мажор'" @click="toggleCapacityOverride" />
           </section>
           <HomeMentorAdvice :statistics="appStore.statisticsSnapshots" :student-id="appStore.studentId" />
@@ -122,7 +122,7 @@
                       class="training-library-card"
                       :class="`training-library-card--${lessonProgressState(lesson.templateKey)}`"
                     >
-                      <button type="button" class="training-library-card__body" @click="startLibraryLesson(lesson)">
+                      <button type="button" class="training-library-card__body" @click="offerLessonChoice(lesson)">
                         <span class="training-library-card__topline">
                           <span class="training-library-card__title">{{ lesson.title }}</span>
                           <span class="training-library-card__status">
@@ -654,6 +654,20 @@
       </transition>
     </section>
 
+    <q-dialog v-model="showLessonChoiceDialog">
+      <q-card class="lesson-choice-dialog">
+        <q-card-section>
+          <div class="text-h6">Какой урок сейчас подойдёт?</div>
+          <p class="q-mb-none q-mt-sm">{{ capacity.reason }} Выбери по силам сегодня — оба урока останутся доступны.</p>
+        </q-card-section>
+        <q-card-section class="lesson-choice-dialog__options">
+          <q-btn v-if="normalLessonChoice" color="primary" no-caps unelevated :label="`Обычный · ${normalLessonChoice.minutes} мин · ${normalLessonChoice.title}`" @click="confirmLessonChoice(normalLessonChoice)" />
+          <q-btn v-if="lightLessonChoice" color="secondary" no-caps outline :label="`Лайт · ${lightLessonChoice.minutes} мин · ${lightLessonChoice.title}`" @click="confirmLessonChoice(lightLessonChoice)" />
+        </q-card-section>
+        <q-card-actions align="right"><q-btn v-close-popup flat no-caps label="Пока не начинать" /></q-card-actions>
+      </q-card>
+    </q-dialog>
+
     <q-dialog v-model="showLessonUpdateDialog" persistent>
       <q-card class="lesson-update-dialog">
         <q-card-section>
@@ -879,6 +893,9 @@ watch(() => appStore.session?.lesson, (lesson) => {
   }
 });
 const showLessonUpdateDialog = ref(false);
+const showLessonChoiceDialog = ref(false);
+const normalLessonChoice = ref<TrainingLibraryLesson | null>(null);
+const lightLessonChoice = ref<TrainingLibraryLesson | null>(null);
 const isLessonUpdateInstalling = ref(false);
 const lessonUpdateError = ref('');
 const pendingLessonUpdate = ref<PendingLessonUpdate | null>(null);
@@ -1540,6 +1557,31 @@ async function startLibraryLesson(lesson: TrainingLibraryLesson) {
   await beginLibraryLesson(lesson, context);
 }
 
+function offerLessonChoice(selected: TrainingLibraryLesson) {
+  const generated = newLessonCatalog.value.find((lesson) => (lesson.lessonTemplateKey ?? lesson.id) === selected.templateKey);
+  if (!generated) { void startLibraryLesson(selected); return; }
+  const candidates = generatedHomeLessons.value.filter((lesson) => {
+    const entry = newLessonCatalog.value.find((item) => (item.lessonTemplateKey ?? item.id) === lesson.templateKey);
+    return entry?.planId === generated.planId && lessonProgressState(lesson.templateKey) !== 'completed';
+  });
+  const ranked = (choices: TrainingLibraryLesson[]) => choices.sort((left, right) => {
+    if (left.templateKey === selected.templateKey) return -1;
+    if (right.templateKey === selected.templateKey) return 1;
+    const leftPriority = newLessonCatalog.value.find((item) => (item.lessonTemplateKey ?? item.id) === left.templateKey)?.priority ?? 0;
+    const rightPriority = newLessonCatalog.value.find((item) => (item.lessonTemplateKey ?? item.id) === right.templateKey)?.priority ?? 0;
+    return rightPriority - leftPriority;
+  });
+  normalLessonChoice.value = ranked(candidates.filter((lesson) => lessonEffort(lesson.recommendedStudyWindow) !== 'recovery'))[0] ?? null;
+  lightLessonChoice.value = ranked(candidates.filter((lesson) => lessonEffort(lesson.recommendedStudyWindow) === 'recovery'))[0] ?? null;
+  if (!normalLessonChoice.value || !lightLessonChoice.value) { void startLibraryLesson(selected); return; }
+  showLessonChoiceDialog.value = true;
+}
+
+function confirmLessonChoice(lesson: TrainingLibraryLesson) {
+  showLessonChoiceDialog.value = false;
+  void startLibraryLesson(lesson);
+}
+
 async function beginLibraryLesson(lesson: TrainingLibraryLesson, context: LearningContext) {
   markOfflineLessonOpened(lesson.templateKey, lesson.mode === 'home' ? 'lessons' : lesson.mode);
   lessonReturnDestination.value = selectedLessonLibrary.value;
@@ -1829,7 +1871,7 @@ watch([activeWordIndex, activeWordEndIndex], () => {
 
 async function startHomeLesson(lesson: HomeLesson) {
   lessonReturnDestination.value = 'home';
-  await startLibraryLesson(lesson);
+  offerLessonChoice(lesson);
 }
 
 async function openRequiredLesson(item: RequiredLessonItem) {
