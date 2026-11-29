@@ -32,6 +32,14 @@
       </section>
 
       <section class="settings-section">
+        <div class="settings-section__heading"><q-icon name="notifications_active" /><span>Daily lesson reminder</span></div>
+        <p>Show a system notification if you have not practiced today. It asks the system to keep the notification visible until you dismiss it. Delivery depends on your browser and system notification settings, and Mentor AI must remain open.</p>
+        <q-toggle v-model="lessonReminderEnabled" label="Remind me to practice" @update:model-value="updateLessonReminder" />
+        <q-input v-if="lessonReminderEnabled" v-model="lessonReminderTime" type="time" label="Reminder time" outlined @update:model-value="updateLessonReminder" />
+        <p v-if="lessonReminderStatus" role="status">{{ lessonReminderStatus }}</p>
+      </section>
+
+      <section class="settings-section">
         <div class="settings-section__heading"><q-icon name="download" /><span>Lesson review</span></div>
         <p>Download your saved lesson results for a teacher review. Includes this device and your cloud results when available. The private file is downloaded here and excludes sign-in details.</p>
         <q-btn color="primary" label="Download lesson review" no-caps outline :loading="reviewExportBusy" @click="downloadLessonReview()" />
@@ -183,6 +191,7 @@ import {
   getSynchronizedShiftDisplay,
 } from 'src/services/learning-context';
 import { clearLastRoutePreference } from 'src/services/user-preferences';
+import { lessonReminderSettings, saveLessonReminderSettings } from 'src/services/lesson-reminder';
 import { useAppStore } from 'src/stores/app-store';
 import { fetchAppConfiguration, fetchCloudLessonReview } from 'src/services/api-client';
 import { formatDisplayDate } from 'src/services/date-format';
@@ -195,6 +204,20 @@ import {
 } from 'src/services/my-shift';
 
 const appStore = useAppStore();
+const reminderSettings = lessonReminderSettings();
+const lessonReminderEnabled = ref(reminderSettings.enabled);
+const lessonReminderTime = ref(reminderSettings.time);
+const lessonReminderStatus = ref('');
+async function updateLessonReminder() {
+  if (lessonReminderEnabled.value && 'Notification' in window && Notification.permission !== 'granted') {
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      lessonReminderEnabled.value = false;
+      lessonReminderStatus.value = 'Allow notifications for Mentor AI in your browser and system settings to enable reminders.';
+    }
+  }
+  saveLessonReminderSettings(lessonReminderEnabled.value, lessonReminderTime.value);
+}
 const reviewExportBusy = ref(false);
 const reviewExportText = ref('');
 async function downloadLessonReview(display = false) {

@@ -85,6 +85,7 @@ import { syncReaderVocabulary } from 'src/services/reader-vocabulary';
 import { fetchNewLessonCatalog } from 'src/services/offline-lesson-updates';
 import { fetchTranslationUsage } from 'src/services/api-client';
 import { pendingMovieLearningReportCount, syncMovieLearningReports } from 'src/services/movie-learning-reports';
+import { checkLessonReminder } from 'src/services/lesson-reminder';
 
 const appStore = useAppStore();
 const router = useRouter();
@@ -92,6 +93,7 @@ const route = useRoute();
 let stopUpdatePolling: (() => void) | undefined;
 let readingPageSpeechTimer: ReturnType<typeof setInterval> | null = null;
 let dailySyncTimer: ReturnType<typeof setInterval> | null = null;
+let lessonReminderTimer: ReturnType<typeof setInterval> | null = null;
 let removeRouteGuard: (() => void) | undefined;
 let isReloadingForUpdate = false;
 let pendingManifest: AppUpdateCheckResult['manifest'] | null = null;
@@ -105,6 +107,7 @@ onMounted(async () => {
   window.addEventListener('mentor-ai:install-update', handleInstallUpdateRequest);
   window.addEventListener('mentor-ai:check-update', handleManualUpdateCheck);
   document.addEventListener('visibilitychange', handleVisibilitySync);
+  window.addEventListener('mentor-ai:lesson-reminder-settings-changed', handleLessonReminderCheck);
   removeRouteGuard = router.afterEach(handleRouteChanged);
   window.addEventListener('online', handleServerMaintenanceWakeup);
   window.addEventListener('online', handleOnline);
@@ -113,6 +116,8 @@ onMounted(async () => {
   stopUpdatePolling = startAppUpdatePolling(handleServerUpdateAvailable);
   void runDailyServerMaintenance();
   dailySyncTimer = setInterval(() => { void runDailyServerMaintenance(); }, 60 * 60 * 1_000);
+  lessonReminderTimer = setInterval(handleLessonReminderCheck, 30_000);
+  handleLessonReminderCheck();
   readingPageSpeechTimer = setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine) void syncReadingPageSpeech(appStore.studentId).catch(() => undefined); }, readingPageSpeechSyncIntervalMs);
   await showCompletedUpdateNotification();
 });
@@ -122,17 +127,20 @@ onUnmounted(() => {
   window.removeEventListener('mentor-ai:install-update', handleInstallUpdateRequest);
   window.removeEventListener('mentor-ai:check-update', handleManualUpdateCheck);
   document.removeEventListener('visibilitychange', handleVisibilitySync);
+  window.removeEventListener('mentor-ai:lesson-reminder-settings-changed', handleLessonReminderCheck);
   removeRouteGuard?.();
   navigator.serviceWorker?.removeEventListener('message', handleServiceWorkerMessage);
   stopUpdatePolling?.();
   if (readingPageSpeechTimer) clearInterval(readingPageSpeechTimer);
   if (dailySyncTimer) clearInterval(dailySyncTimer);
+  if (lessonReminderTimer) clearInterval(lessonReminderTimer);
   window.removeEventListener('online', handleServerMaintenanceWakeup);
   window.removeEventListener('online', handleOnline);
   window.removeEventListener('offline', handleOffline);
 });
 
 function handleOnline() { appStore.setNetworkStatus(true); }
+function handleLessonReminderCheck() { void checkLessonReminder().catch(() => undefined); }
 function handleOffline() { appStore.setNetworkStatus(false); }
 
 function handleUpdateAvailable() {

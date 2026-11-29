@@ -67,6 +67,17 @@ self.addEventListener('sync', (event: Event) => {
   }
 });
 
+self.addEventListener('notificationclick', (event) => {
+  if (!event.notification.tag.startsWith('mentor-ai-lesson-')) return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const existing = windows.find((client) => new URL(client.url).origin === self.location.origin);
+    if (existing) await (existing as WindowClient).focus();
+    else await self.clients.openWindow('/');
+  })());
+});
+
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'mentor-ai:skip-waiting') {
     event.waitUntil(self.skipWaiting());
