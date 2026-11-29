@@ -33,9 +33,8 @@
 
       <section class="settings-section">
         <div class="settings-section__heading"><q-icon name="notifications_active" /><span>Daily lesson reminder</span></div>
-        <p>Show a system notification if you have not practiced today. It asks the system to keep the notification visible until you dismiss it. Delivery depends on your browser and system notification settings, and Mentor AI must remain open.</p>
+        <p>Reminder time follows your My Shift learning window or selected shift. First shift: 17:00; second: 10:00; third: 17:00; day off: 18:00. The notification offers a 10 or 30 minute snooze and asks the system to stay visible until dismissed. Mentor AI must remain open.</p>
         <q-toggle v-model="lessonReminderEnabled" label="Remind me to practice" @update:model-value="updateLessonReminder" />
-        <q-input v-if="lessonReminderEnabled" v-model="lessonReminderTime" type="time" label="Reminder time" outlined @update:model-value="updateLessonReminder" />
         <p v-if="lessonReminderStatus" role="status">{{ lessonReminderStatus }}</p>
       </section>
 
@@ -206,7 +205,6 @@ import {
 const appStore = useAppStore();
 const reminderSettings = lessonReminderSettings();
 const lessonReminderEnabled = ref(reminderSettings.enabled);
-const lessonReminderTime = ref(reminderSettings.time);
 const lessonReminderStatus = ref('');
 async function updateLessonReminder() {
   if (lessonReminderEnabled.value && 'Notification' in window && Notification.permission !== 'granted') {
@@ -216,7 +214,7 @@ async function updateLessonReminder() {
       lessonReminderStatus.value = 'Allow notifications for Mentor AI in your browser and system settings to enable reminders.';
     }
   }
-  saveLessonReminderSettings(lessonReminderEnabled.value, lessonReminderTime.value);
+  saveLessonReminderSettings(lessonReminderEnabled.value);
 }
 const reviewExportBusy = ref(false);
 const reviewExportText = ref('');

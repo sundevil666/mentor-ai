@@ -72,6 +72,10 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (event.action === 'snooze-10' || event.action === 'snooze-30') {
+      for (const client of windows) client.postMessage({ type: 'mentor-ai:lesson-reminder-snooze', minutes: event.action === 'snooze-10' ? 10 : 30 });
+      return;
+    }
     const existing = windows.find((client) => new URL(client.url).origin === self.location.origin);
     if (existing) await (existing as WindowClient).focus();
     else await self.clients.openWindow('/');
