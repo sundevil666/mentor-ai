@@ -12,6 +12,7 @@ export interface GeneratedLessonLink {
   mode: 'home' | 'listening' | 'speaking';
   category: GeneratedLessonCategory;
   minutes: number;
+  recommendedStudyWindow?: string;
   skillLabel: 'Grammar' | 'Listening' | 'Speaking' | 'Vocabulary';
 }
 
@@ -76,6 +77,7 @@ export function buildGeneratedLessonLinks(lessons: GeneratedLesson[]): Generated
       mode,
       category,
       minutes: lesson.estimatedMinutes,
+      recommendedStudyWindow: lesson.recommendedStudyWindow,
       skillLabel: category === 'listening' ? 'Listening' : category === 'speaking' ? 'Speaking' : category === 'vocabulary' ? 'Vocabulary' : 'Grammar',
     };
   });

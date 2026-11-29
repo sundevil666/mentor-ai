@@ -28,6 +28,8 @@ Teach the intended meaning and use of a construction, not just its answer patter
 
 Give lessons a recommended study window and effort level based on the learner's actual activity pattern. Schedule demanding new concepts for more engaged days and offer shorter review or listening practice on lower-energy days, including weekends when supported by the learner's pattern. Keep the recommendation flexible: a lesson remains available outside its suggested window. Use observed starts, completions, time spent, hints, answer reveals, retries, and spaced-checkpoint results where available. Distinguish missing data from weak performance. Propose a small new metric or diagnostic exercise when it would resolve a specific uncertainty; collect only what is needed and keep individual results private.
 
+When the learner can request a new batch only on weekends, plan enough short lessons for the coming week, then revise the following batch size from actual completions and independent checkpoint results. Keep a weekend minimum small. State a concrete recommendation for today when practice is due; clear any urgent visual signal as soon as the recorded daily minimum is met. Never treat an unopened lesson or an assisted completion as proof of inability or mastery.
+
 ## Lesson response controls
 
 Never require the learner to type an answer in a lesson. Every answer step must use exactly one of these response modes:

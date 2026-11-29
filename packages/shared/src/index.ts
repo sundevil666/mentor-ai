@@ -250,6 +250,7 @@ export interface GeneratedLesson {
   purpose: string;
   targetSkills: SkillArea[];
   estimatedMinutes: number;
+  recommendedStudyWindow?: string;
   exercises: Exercise[];
   localEvaluation: LocalEvaluationRule[];
   recovery: LessonRecovery;

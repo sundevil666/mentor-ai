@@ -123,7 +123,7 @@
                           </span>
                         </span>
                         <strong v-if="lessonProgressState(lesson.templateKey) !== 'completed'">{{ lesson.focus }}</strong>
-                        <span>{{ lesson.minutes }} min</span>
+                        <span>{{ lesson.minutes }} min<template v-if="lesson.recommendedStudyWindow"> · {{ lesson.recommendedStudyWindow }}</template></span>
                       </button>
                       <ContentMentorFeedback category="lesson" :content-id="lesson.templateKey" hide-select-after-feedback />
                       <div class="training-library-card__offline">
@@ -802,7 +802,7 @@ type ListeningSentenceItem = {
 };
 type TrainingLibraryKey = 'home' | DashboardTrainingCategory;
 type LessonReturnDestination = TrainingLibraryKey | 'specific-lessons';
-type TrainingLibraryLesson = LessonChoice & { addedAt: string; mode: 'home' | 'listening' | 'speaking'; minutes: number; concept?: GeneratedLesson['concept'] };
+type TrainingLibraryLesson = LessonChoice & { addedAt: string; mode: 'home' | 'listening' | 'speaking'; minutes: number; concept?: GeneratedLesson['concept']; recommendedStudyWindow?: string };
 type HomeLesson = TrainingLibraryLesson & { category: DashboardTrainingCategory; skillLabel: string };
 type HomeListTab = 'required' | 'started';
 type RequiredLessonItem = {

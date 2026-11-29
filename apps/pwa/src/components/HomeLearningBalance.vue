@@ -1,6 +1,7 @@
 <template>
   <section
     class="home-balance"
+    :class="{ 'home-balance--needs-action': !loading && !daily.completed }"
     aria-label="Today's learning balance"
     :aria-busy="loading"
   >
@@ -24,9 +25,9 @@
         class="home-balance__copy"
         aria-live="polite"
       >
-        <small>Today's balance</small>
+        <small>{{ !loading && !daily.completed ? 'Сегодня нужен минимум' : 'Today\'s balance' }}</small>
         <strong>{{ loading ? 'Loading your goal…' : daily.completed ? 'Daily minimum complete' : daily.current!.label }}</strong>
-        <span>{{ loading ? 'Checking your practice' : daily.completed ? `Optional next: ${nextRecommendation.label}` : 'Your most important practice today' }}</span>
+        <span>{{ loading ? 'Checking your practice' : daily.completed ? `Optional next: ${nextRecommendation.label}` : 'Сделай одно короткое занятие сейчас. После записи активности сигнал исчезнет.' }}</span>
       </span>
       <span class="home-balance__status">
         <q-icon
@@ -157,11 +158,13 @@ onBeforeUnmount(() => {
 </script>
 <style scoped lang="scss">
 .home-balance { display: grid; grid-template-columns: minmax(0, 1fr) 180px; align-items: center; gap: 16px; padding: 20px; margin-bottom: 20px; border: 1px solid var(--app-border); border-radius: 20px; background: var(--app-surface); }
+.home-balance--needs-action { border-color: color-mix(in srgb, var(--q-negative) 58%, var(--app-border)); background: color-mix(in srgb, var(--q-negative) 5%, var(--app-surface)); }
 .home-balance a { color: inherit; text-decoration: none; }
 .home-balance__goal { display: grid; grid-template-columns: 48px minmax(0, 1fr) 40px; gap: 12px; align-items: center; min-height: 100px; }
 .home-balance__goal { width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .home-balance__skill { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--q-primary) 12%, transparent); color: var(--q-primary); }
 .home-balance__skill--active { background: var(--q-primary); color: white; animation: balance-goal-pulse 1.35s ease-in-out infinite; }
+.home-balance--needs-action .home-balance__skill--active { background: var(--q-negative); animation: balance-goal-pulse-urgent 1.8s ease-in-out infinite; }
 .home-balance__copy { display: grid; gap: 5px; overflow-wrap: anywhere; }
 .home-balance__copy strong { font-size: 1.1rem; }
 .home-balance__copy small, .home-balance__copy > span { color: var(--app-muted-strong); font-size: .95rem; line-height: 1.45; }
@@ -186,7 +189,11 @@ onBeforeUnmount(() => {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--q-primary) 48%, transparent), 0 4px 12px color-mix(in srgb, var(--q-primary) 30%, transparent); transform: scale(1); }
   50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--q-primary) 8%, transparent), 0 7px 20px color-mix(in srgb, var(--q-primary) 48%, transparent); transform: scale(1.1); }
 }
-@media (prefers-reduced-motion: reduce) { .home-balance__skill--active { animation: none; } }
+@keyframes balance-goal-pulse-urgent {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--q-negative) 38%, transparent); }
+  50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--q-negative) 4%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .home-balance__skill--active, .home-balance--needs-action .home-balance__skill--active { animation: none; } }
 @media (max-width: 600px) {
   .home-balance { grid-template-columns: minmax(0, 1fr) 108px; padding: 12px; gap: 8px; }
   .home-balance__goal { grid-template-columns: 32px minmax(0, 1fr) 26px; gap: 6px; }
