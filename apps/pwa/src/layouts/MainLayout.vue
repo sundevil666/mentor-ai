@@ -211,33 +211,6 @@
                 <q-item-section>Sign out</q-item-section>
               </q-item>
               <q-separator />
-              <div class="translation-usage" aria-label="Google translation monthly usage">
-                <div class="translation-usage__heading">
-                  <span>Google translation</span>
-                  <strong>{{ translationUsagePercent }}%</strong>
-                </div>
-                <q-linear-progress
-                  rounded
-                  size="9px"
-                  :value="translationUsageRatio"
-                  :color="translationUsageColor"
-                  track-color="grey-4"
-                />
-                <div class="translation-usage__caption">
-                  <template v-if="translationUsage">
-                    {{ formatCharacterCount(translationUsage.usedCharacters) }} of
-                    {{ formatCharacterCount(translationUsage.limitCharacters) }} characters this month
-                  </template>
-                  <template v-else>Usage is temporarily unavailable</template>
-                </div>
-                <div v-if="translationUsage?.exhausted" class="translation-usage__warning">
-                  Free limit reached. Translation returns next month.
-                </div>
-                <div v-else-if="translationUsage && !translationUsage.configured" class="translation-usage__warning">
-                  Google translation is not configured yet.
-                </div>
-              </div>
-              <q-separator />
               <q-item clickable @click="toggleTheme">
                 <q-item-section avatar>
                   <q-icon :name="isDarkTheme ? 'light_mode' : 'dark_mode'" />
@@ -337,7 +310,7 @@
 </template>
 
 <script setup lang="ts">
-import type { GeneratedLesson, LearningActivityTotals, TranslationUsage } from '@mentor-ai/shared';
+import type { GeneratedLesson, LearningActivityTotals } from '@mentor-ai/shared';
 import { Dark, Notify } from 'quasar';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { syncPersonalBookCloud } from 'src/services/personal-book-cloud-sync';
@@ -352,7 +325,6 @@ import {
 } from 'vue-router';
 import { useAppStore } from 'src/stores/app-store';
 import { fetchAuthConfiguration, signInWithGoogleCredential } from 'src/services/auth';
-import { fetchTranslationUsage } from 'src/services/api-client';
 import { recordApplicationTelemetry } from 'src/services/application-telemetry';
 import { readThemePreference, saveThemePreference } from 'src/services/user-preferences';
 import { formatDisplayDateTime } from 'src/services/date-format';
@@ -451,17 +423,9 @@ const deferredInstallPrompt = ref<BeforeInstallPromptEvent | null>(null);
 const isPwaInstalled = ref(false);
 const showInstallHelp = ref(false);
 const offlineLessonState = ref<OfflineLessonUpdateState>(getOfflineLessonUpdateState());
-const translationUsage = ref<TranslationUsage | null>(null);
 let unsubscribeOfflineLessonUpdates: (() => void) | undefined;
 let levelTrendClock: ReturnType<typeof setInterval> | undefined;
 const showInstallButton = computed(() => !isPwaInstalled.value);
-const translationUsageRatio = computed(() => Math.min(1, (translationUsage.value?.percentUsed ?? 0) / 100));
-const translationUsagePercent = computed(() => Math.round(translationUsage.value?.percentUsed ?? 0));
-const translationUsageColor = computed(() => {
-  if ((translationUsage.value?.percentUsed ?? 0) >= 90) return 'negative';
-  if ((translationUsage.value?.percentUsed ?? 0) >= 75) return 'warning';
-  return 'primary';
-});
 const installButtonIcon = computed(() =>
   deferredInstallPrompt.value ? 'install_mobile' : 'add_to_home_screen',
 );
@@ -637,7 +601,6 @@ onMounted(async () => {
   document.addEventListener('visibilitychange', handleOfflineStorageVisibility);
   window.addEventListener('online', handleApplicationOnline);
   window.addEventListener('offline', handleApplicationOffline);
-  window.addEventListener('translation-usage-updated', loadTranslationUsage);
   window.addEventListener('mentor-ai:request-google-sign-in', signInWithGoogle);
   window.addEventListener('mentor-learning-activity-updated', refreshLevelActivity);
   window.addEventListener('mentor-learning-activity-updated', refreshPendingActivityCount);
@@ -663,7 +626,6 @@ onMounted(async () => {
   await refreshPendingMovieReportCount();
   await refreshPendingBulkLessonDownloads();
   await recordApplicationTelemetry({ studentId: appStore.studentId, type: 'app-opened', route: String(route.name ?? 'unknown') });
-  await loadTranslationUsage();
 });
 
 onBeforeUnmount(() => {
@@ -673,7 +635,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', handleOfflineStorageVisibility);
   window.removeEventListener('online', handleApplicationOnline);
   window.removeEventListener('offline', handleApplicationOffline);
-  window.removeEventListener('translation-usage-updated', loadTranslationUsage);
   window.removeEventListener('mentor-ai:request-google-sign-in', signInWithGoogle);
   window.removeEventListener('mentor-learning-activity-updated', refreshLevelActivity);
   window.removeEventListener('mentor-learning-activity-updated', refreshPendingActivityCount);
@@ -944,19 +905,7 @@ function handleUnhandledRejection(event: PromiseRejectionEvent) {
     errorCode: event.reason instanceof Error ? event.reason.name : 'UnhandledRejection',
   });
 }
-async function loadTranslationUsage() {
-  try {
-    translationUsage.value = await fetchTranslationUsage();
-  } catch {
-    translationUsage.value = null;
-  }
-}
-
-function formatCharacterCount(value: number) {
-  return new Intl.NumberFormat('en-US').format(value);
-}
 function handleDailyServerMaintenanceFinished() {
-  void loadTranslationUsage();
   void refreshPendingBulkLessonDownloads();
 }
 

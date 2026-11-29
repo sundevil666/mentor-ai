@@ -587,35 +587,6 @@ body .q-menu {
   min-width: 220px;
 }
 
-.translation-usage {
-  min-width: 270px;
-  padding: 14px 16px;
-}
-
-.translation-usage__heading,
-.translation-usage__caption {
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-}
-
-.translation-usage__heading {
-  font-size: 0.95rem;
-  margin-bottom: 8px;
-}
-
-.translation-usage__caption,
-.translation-usage__warning {
-  color: var(--app-muted);
-  font-size: 0.76rem;
-  line-height: 1.35;
-  margin-top: 7px;
-}
-
-.translation-usage__warning {
-  color: var(--q-negative);
-}
-
 .app-page-container {
   background: var(--app-bg);
   min-height: 100vh;
@@ -3675,6 +3646,29 @@ body.body--dark .personal-reader__lookup-text {
   font-weight: 900;
   line-height: 1.25;
   padding: 6px 8px;
+}
+
+.personal-reader__translation-usage {
+  color: var(--app-muted-strong);
+  display: grid;
+  font-size: 0.72rem;
+  gap: 6px;
+  line-height: 1.35;
+}
+
+.personal-reader__translation-usage-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  justify-content: space-between;
+}
+
+.personal-reader__translation-usage-heading strong {
+  color: var(--app-text-strong);
+}
+
+.personal-reader__translation-usage-warning {
+  color: var(--q-negative);
 }
 
 .personal-reader__lookup-result {

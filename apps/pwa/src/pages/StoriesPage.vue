@@ -496,6 +496,17 @@
             </div>
           </section>
 
+          <div class="personal-reader__translation-usage" aria-label="Google translation monthly usage">
+            <div class="personal-reader__translation-usage-heading">
+              <span>Google translation this month</span>
+              <strong v-if="translationUsage">{{ formatCharacterCount(translationUsage.usedCharacters) }} / {{ formatCharacterCount(translationUsage.limitCharacters) }} characters</strong>
+            </div>
+            <q-linear-progress v-if="translationUsage" rounded size="7px" :value="translationUsageRatio" :color="translationUsageColor" track-color="grey-4" />
+            <span v-if="translationUsage?.exhausted" class="personal-reader__translation-usage-warning">Monthly app limit reached. Translation returns next month.</span>
+            <span v-else-if="translationUsage && !translationUsage.configured" class="personal-reader__translation-usage-warning">Google translation is not configured.</span>
+            <span v-else-if="!translationUsage" class="personal-reader__translation-usage-note">Usage is temporarily unavailable.</span>
+          </div>
+
           <section
             class="personal-reader__lookup"
             :class="{ 'personal-reader__lookup--empty': !selectedReaderText && !readerLookupLoading && !readerLookupError }"
@@ -656,7 +667,7 @@ import { Dialog, Notify } from 'quasar';
 import { resolveAudioResumePosition } from 'src/services/audio-resume';
 import { replayCompletedAudio } from 'src/services/audio-repeat';
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue';
-import type { ContentProgress, ReaderTextLookup, ReadingChapter, ReadingPage } from '@mentor-ai/shared';
+import type { ContentProgress, ReaderTextLookup, ReadingChapter, ReadingPage, TranslationUsage } from '@mentor-ai/shared';
 import type { BookReaderDifficultyRating } from '@mentor-ai/shared';
 import ContentMentorFeedback from 'src/components/ContentMentorFeedback.vue';
 import AppDetailLayout from 'src/components/AppDetailLayout.vue';
@@ -677,7 +688,7 @@ import { useAppStore } from 'src/stores/app-store';
 import { configureCaptureAudioSession, configurePlaybackAudioSession, isIosStandalone, useRecoveringMediaPlayPause } from 'src/services/audio-session';
 import { deletePersonalBook, importPersonalBook, listPersonalBooks, loadPersonalBook, markPersonalBookOpened, savePersonalBookDifficultyAssessment, type PersonalBook } from 'src/services/personal-book-library';
 import { personalBookSyncControl } from 'src/services/personal-book-sync-control';
-import { fetchReaderPhonetic, fetchReaderTextLookup, ReaderTranslationSignInRequiredError } from 'src/services/api-client';
+import { fetchReaderPhonetic, fetchReaderTextLookup, fetchTranslationUsage, ReaderTranslationSignInRequiredError } from 'src/services/api-client';
 import { getAuthToken } from 'src/services/auth';
 import { enrichReaderVocabularyLookup, findReaderVocabularyLookup, listReaderVocabulary, recordReaderVocabularyInteraction } from 'src/services/reader-vocabulary';
 import { assessBookDifficulty } from 'src/services/book-difficulty-assessment';
@@ -762,6 +773,20 @@ const readerPhoneticLoading = ref(false);
 const readerLookupError = ref('');
 const readerLookupRetryAvailable = ref(false);
 const readerLookupSignInRequired = ref(false);
+const translationUsage = ref<TranslationUsage | null>(null);
+const translationUsageRatio = computed(() => Math.min(1, (translationUsage.value?.percentUsed ?? 0) / 100));
+const translationUsageColor = computed(() => {
+  if ((translationUsage.value?.percentUsed ?? 0) >= 90) return 'negative';
+  if ((translationUsage.value?.percentUsed ?? 0) >= 75) return 'warning';
+  return 'primary';
+});
+async function loadTranslationUsage() {
+  try { translationUsage.value = await fetchTranslationUsage(); }
+  catch { translationUsage.value = null; }
+}
+function formatCharacterCount(value: number) {
+  return new Intl.NumberFormat('en-US').format(value);
+}
 const readerFontSize = ref(20);
 const readingMode = ref(false);
 const readerSidebarScale = ref(readReaderSidebarScale());
@@ -1092,6 +1117,9 @@ async function refreshCachedStories() {
 }
 
 onMounted(async () => {
+  window.addEventListener('translation-usage-updated', loadTranslationUsage);
+  window.addEventListener('mentor-ai:daily-server-maintenance-finished', loadTranslationUsage);
+  void loadTranslationUsage();
   configurePlaybackAudioSession();
   scheduleReadingDayRefresh();
   if (isAudioLibrary.value) {
@@ -1119,6 +1147,8 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => { persistProgress(); });
 onUnmounted(() => {
+  window.removeEventListener('translation-usage-updated', loadTranslationUsage);
+  window.removeEventListener('mentor-ai:daily-server-maintenance-finished', loadTranslationUsage);
   if (readingDayTimer) clearTimeout(readingDayTimer);
   void listeningActivityTimer.stop();
   void readingActivityTimer.stop();
