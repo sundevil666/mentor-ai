@@ -421,7 +421,7 @@ function handleVisibilitySync() {
 
 function handleServiceWorkerMessage(event: MessageEvent) {
   if (event.data?.type === 'mentor-ai:lesson-reminder-snooze') {
-    if (event.data.minutes === 10 || event.data.minutes === 30) snoozeLessonReminder(event.data.minutes);
+    if (event.data.minutes === 10 || event.data.minutes === 30) void snoozeLessonReminder(event.data.minutes);
   }
   if (event.data?.type === 'mentor-ai:learning-sync-finished') {
     void runDailyServerMaintenance();

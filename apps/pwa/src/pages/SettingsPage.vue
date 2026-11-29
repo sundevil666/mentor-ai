@@ -33,7 +33,7 @@
 
       <section class="settings-section">
         <div class="settings-section__heading"><q-icon name="notifications_active" /><span>Daily lesson reminder</span></div>
-        <p>Reminder time follows your My Shift learning window or selected shift. First shift: 17:00; second: 10:00; third: 17:00; day off: 18:00. The notification offers a 10 or 30 minute snooze and asks the system to stay visible until dismissed. Mentor AI must remain open.</p>
+        <p>Reminder time follows your My Shift learning window or selected shift. Mentor AI gradually adjusts it for each shift based on when you start practicing and whether you snooze. One unusual day will not change the schedule. The notification offers a 10 or 30 minute snooze and asks the system to stay visible until dismissed. Mentor AI must remain open.</p>
         <q-toggle v-model="lessonReminderEnabled" label="Remind me to practice" @update:model-value="updateLessonReminder" />
         <p v-if="lessonReminderStatus" role="status">{{ lessonReminderStatus }}</p>
       </section>
