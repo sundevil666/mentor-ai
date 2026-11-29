@@ -537,6 +537,7 @@
               <div v-else-if="readerLookupError" class="personal-reader__lookup-error">
                 <p>{{ readerLookupError }}</p>
                 <q-btn v-if="readerLookupSignInRequired" color="primary" icon="login" label="Sign in with Google" no-caps @click="requestReaderGoogleSignIn" />
+                <q-btn v-else-if="readerLookupRetryAvailable" color="primary" icon="refresh" label="Try again" no-caps outline @click="retryReaderTranslation" />
               </div>
               <p v-else class="personal-reader__lookup-hint">Tap a word, or press and hold to select a phrase.</p>
             </div>
@@ -759,6 +760,7 @@ const readerLookupLoading = ref(false);
 const readerPhonetic = ref<string | undefined>();
 const readerPhoneticLoading = ref(false);
 const readerLookupError = ref('');
+const readerLookupRetryAvailable = ref(false);
 const readerLookupSignInRequired = ref(false);
 const readerFontSize = ref(20);
 const readingMode = ref(false);
@@ -1690,6 +1692,7 @@ async function selectReaderText(rawText: string, speakImmediately: boolean, word
         readerLookup.value = null;
         readerPhonetic.value = undefined;
         readerLookupError.value = '';
+        readerLookupRetryAvailable.value = false;
         readerLookupSignInRequired.value = false;
         readerLookupLoading.value = true;
         readerPhoneticLoading.value = !/\s/.test(text);
@@ -1774,7 +1777,24 @@ function getReaderLookupContext(selectedText: string, wordIndex: number | null) 
 }
 function showReaderLookupError(error: unknown) {
   readerLookupSignInRequired.value = error instanceof ReaderTranslationSignInRequiredError;
-  readerLookupError.value = error instanceof Error ? error.message : 'Translation is unavailable right now.';
+  const message = error instanceof Error ? error.message : '';
+  if (readerLookupSignInRequired.value) {
+    readerLookupError.value = message;
+    readerLookupRetryAvailable.value = false;
+  } else if (/HTTP 5\d\d\b/.test(message)) {
+    readerLookupError.value = 'The translation service has a temporary problem. Please wait a little and try again. Signing in again will not fix this server error.';
+    readerLookupRetryAvailable.value = true;
+  } else if (error instanceof TypeError) {
+    readerLookupError.value = 'Could not connect to the translation service. Check your internet connection and try again.';
+    readerLookupRetryAvailable.value = true;
+  } else {
+    readerLookupError.value = message || 'Translation is unavailable right now. Please try again later.';
+    readerLookupRetryAvailable.value = false;
+  }
+}
+function retryReaderTranslation() {
+  if (!selectedReaderText.value) return;
+  void selectReaderText(selectedReaderText.value, false, selectedReaderWordIndex.value, false);
 }
 function requestReaderGoogleSignIn() {
   window.dispatchEvent(new Event('mentor-ai:request-google-sign-in'));
@@ -1858,6 +1878,7 @@ function clearReaderLookup() {
   readerPhoneticLoading.value = false;
   readerLookupError.value = '';
   readerLookupSignInRequired.value = false;
+  readerLookupRetryAvailable.value = false;
 }
 function readerMarkerKey(bookId: string) { return `mentor-ai:personal-book-marker:${bookId}`; }
 function readerStopHistoryKey(bookId: string) { return `mentor-ai:personal-book-stop-history:${bookId}`; }
