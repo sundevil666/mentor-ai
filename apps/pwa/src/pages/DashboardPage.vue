@@ -108,7 +108,14 @@
                           </span>
                         </span>
                         <strong v-if="lessonProgressState(lesson.templateKey) !== 'completed'">{{ lesson.focus }}</strong>
-                        <span>{{ lesson.minutes }} min<template v-if="lesson.recommendedStudyWindow"> · {{ lesson.recommendedStudyWindow }}</template></span>
+                        <span class="training-library-card__meta">
+                          <span
+                            v-if="selectedLessonLibrary === 'vocabulary' && lesson.recommendedStudyWindow"
+                            class="training-library-card__difficulty"
+                            :class="`training-library-card__difficulty--${lessonEffort(lesson.recommendedStudyWindow)}`"
+                          >{{ lessonEffort(lesson.recommendedStudyWindow) === 'recovery' ? 'Лёгкий' : lessonEffort(lesson.recommendedStudyWindow) === 'high' ? 'Сложный' : 'Средний' }}</span>
+                          <span>{{ lesson.minutes }} min<template v-if="lesson.recommendedStudyWindow"> · {{ lesson.recommendedStudyWindow }}</template></span>
+                        </span>
                       </button>
                       <ContentMentorFeedback category="lesson" :content-id="lesson.templateKey" hide-select-after-feedback />
                       <div class="training-library-card__offline">
