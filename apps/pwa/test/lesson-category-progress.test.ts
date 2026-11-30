@@ -69,6 +69,13 @@ describe('lesson category progress', () => {
     assert.equal(generatedLessonMode(listeningLesson), 'listening');
     assert.equal(generatedLessonCategory(vocabularyLesson), 'vocabulary');
     assert.equal(generatedLessonMode(vocabularyLesson), 'home');
+    assert.equal(generatedLessonCategory({
+      targetSkills: ['speaking'],
+      exercises: [
+        { type: 'listening-text', targetSkill: 'speaking' },
+        { type: 'dialogue-translation', targetSkill: 'speaking' },
+      ],
+    } as GeneratedLesson), 'speaking');
     assert.equal(generatedLessonCategory({ targetSkills: ['grammar'], exercises: [] } as unknown as GeneratedLesson), 'grammar');
     assert.equal(generatedLessonCategory({
       targetSkills: ['grammar', 'review'],

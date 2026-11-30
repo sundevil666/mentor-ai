@@ -26,6 +26,7 @@ const categories: Array<{ key: SkillArea; label: string; icon: string }> = [
 
 export function generatedLessonCategory(lesson: GeneratedLesson): GeneratedLessonCategory {
   if (lesson.concept === 'vocabulary') return 'vocabulary';
+  if (lesson.targetSkills.includes('speaking') && !lesson.targetSkills.includes('listening')) return 'speaking';
 
   if (lesson.exercises.some((exercise) => (
     exercise.type === 'listening-text'

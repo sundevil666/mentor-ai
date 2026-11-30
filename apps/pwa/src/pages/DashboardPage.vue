@@ -1217,60 +1217,40 @@ const trainingLibraries: Record<DashboardTrainingCategory, {
   label: string;
   title: string;
   icon: string;
-  lessons: TrainingLibraryLesson[];
 }> = {
   grammar: {
     label: 'Grammar',
     title: 'Grammar lessons',
     icon: 'spellcheck',
-    lessons: [],
   },
   listening: {
     label: 'Listen',
     title: 'Listening lessons',
     icon: 'headphones',
-    lessons: [
-      { templateKey: 'commute-listening', addedAt: '2026-08-24T10:00:00.000Z', title: 'Commute listening', focus: 'A complete listening session for the journey', mode: 'listening', minutes: 10 },
-      { templateKey: 'shop-listening', addedAt: '2026-08-24T10:00:01.000Z', title: 'At a small shop', focus: 'Follow a short dialogue and understand a real request', mode: 'listening', minutes: 7 },
-    ],
   },
   speaking: {
     label: 'Speak',
     title: 'Speaking lessons',
     icon: 'record_voice_over',
-    lessons: [
-      { templateKey: 'weekly-weak-spots-dialogue', addedAt: '2026-08-24T10:00:00.000Z', title: 'Work conversation', focus: 'Say five complete phrases for a real workday', mode: 'speaking', minutes: 9 },
-      { templateKey: 'polite-speaking', addedAt: '2026-08-24T10:00:01.000Z', title: 'Polite requests', focus: 'Keep a conversation going when you need help', mode: 'speaking', minutes: 7 },
-    ],
   },
   vocabulary: {
     label: 'Vocabulary',
     title: 'Vocabulary lessons',
     icon: 'translate',
-    lessons: [
-      { templateKey: 'greetings-vocabulary', addedAt: '2026-08-24T10:00:00.000Z', title: 'Vocabulary Growth: greetings', focus: 'Recognize, recall, and use everyday greetings', mode: 'home', concept: 'vocabulary', minutes: 5 },
-      { templateKey: 'work-vocabulary', addedAt: '2026-08-24T10:00:01.000Z', title: 'Vocabulary Growth: work words', focus: 'Practice useful words for your workday', mode: 'home', concept: 'vocabulary', minutes: 5 },
-      { templateKey: 'travel-vocabulary', addedAt: '2026-08-24T10:00:02.000Z', title: 'Vocabulary Growth: travel words', focus: 'Recall practical words for travel and commuting', mode: 'home', concept: 'vocabulary', minutes: 5 },
-    ],
   },
 };
 const generatedHomeLessons = computed<HomeLesson[]>(() => buildGeneratedLessonLinks(newLessonCatalog.value));
 const lessonsByTrainingCategory = computed(() => ({
   grammar: generatedHomeLessons.value.filter((lesson) => lesson.category === 'grammar'),
-  listening: sortMaterialsNewestFirst([...generatedHomeLessons.value.filter((lesson) => lesson.category === 'listening'), ...trainingLibraries.listening.lessons]),
-  speaking: sortMaterialsNewestFirst([...generatedHomeLessons.value.filter((lesson) => lesson.category === 'speaking'), ...trainingLibraries.speaking.lessons]),
-  vocabulary: sortMaterialsNewestFirst([...generatedHomeLessons.value.filter((lesson) => lesson.category === 'vocabulary'), ...trainingLibraries.vocabulary.lessons]),
+  listening: sortMaterialsNewestFirst(generatedHomeLessons.value.filter((lesson) => lesson.category === 'listening')),
+  speaking: sortMaterialsNewestFirst(generatedHomeLessons.value.filter((lesson) => lesson.category === 'speaking')),
+  vocabulary: sortMaterialsNewestFirst(generatedHomeLessons.value.filter((lesson) => lesson.category === 'vocabulary')),
 }));
 const activeTrainingLibrary = computed(() => {
   const category = selectedLessonLibrary.value === 'home' ? 'grammar' : selectedLessonLibrary.value;
   return { ...trainingLibraries[category], lessons: lessonsByTrainingCategory.value[category] };
 });
-const allHomeLessons = computed<HomeLesson[]>(() => [
-  ...trainingLibraries.listening.lessons.map((lesson) => ({ ...lesson, category: 'listening' as const, skillLabel: 'Listening' })),
-  ...trainingLibraries.speaking.lessons.map((lesson) => ({ ...lesson, category: 'speaking' as const, skillLabel: 'Speaking' })),
-  ...trainingLibraries.vocabulary.lessons.map((lesson) => ({ ...lesson, category: 'vocabulary' as const, skillLabel: 'Vocabulary' })),
-  ...generatedHomeLessons.value,
-]);
+const allHomeLessons = generatedHomeLessons;
 const lessonCompletionCounts = computed(() => {
   const counts = new Map<string, number>();
   for (const snapshot of appStore.statisticsSnapshots) {
