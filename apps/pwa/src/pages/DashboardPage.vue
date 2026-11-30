@@ -1298,11 +1298,12 @@ function lessonProgressState(templateKey: string): LessonProgressState {
   }
   return 'new';
 }
-const hasLessonDates = computed(() => selectedLessonLibrary.value === 'speaking' || selectedLessonLibrary.value === 'listening' || selectedLessonLibrary.value === 'vocabulary');
+const hasLessonDates = computed(() => selectedLessonLibrary.value !== 'home');
 function readSelectedLessonDate(category: string): string | null {
   try { return localStorage.getItem(`mentor-ai:${category}-selected-date`); } catch { return null; }
 }
 const savedLessonDates = ref<Record<string, string | null>>({
+  grammar: readSelectedLessonDate('grammar'),
   speaking: readSelectedLessonDate('speaking'),
   listening: readSelectedLessonDate('listening'),
   vocabulary: readSelectedLessonDate('vocabulary'),
