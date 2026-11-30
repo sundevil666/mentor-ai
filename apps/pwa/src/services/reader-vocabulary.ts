@@ -116,7 +116,7 @@ export async function findReaderVocabularyLookup(studentId: string, text: string
   const normalizedText = text.toLocaleLowerCase('en').replace(/\s+/g, ' ').trim();
   const db = await mentorDb;
   const item = await db.get('vocabulary-practice-items', `reader-vocabulary:${studentId}:${normalizedText}`) as ReaderVocabularyItem | undefined;
-  if (!item?.translation) return null;
+  if (!item?.translation || item.translation.trim().toLocaleLowerCase('en') === normalizedText) return null;
   return {
     text,
     translation: item.translation,

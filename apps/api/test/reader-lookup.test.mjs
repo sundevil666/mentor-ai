@@ -18,6 +18,15 @@ describe('reader text lookup', () => {
     try { await assert.rejects(() => lookupReaderText('book'), /free translation limit/); }
     finally { globalThis.fetch = originalFetch; }
   });
+  it('does not present an unchanged English word as a Russian translation', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify({ responseStatus: 200, responseData: { translatedText: 'Swinging' }, quotaFinished: false }), { status: 200 });
+    try {
+      const lookup = await lookupReaderText('swinging');
+      assert.equal(lookup.translation, '');
+      assert.match(lookup.translationError, /Select a short phrase/);
+    } finally { globalThis.fetch = originalFetch; }
+  });
   it('normalizes selected words and phrases before translation', () => {
     assert.equal(normalizeLookupText('  could\n  you   help  '), 'could you help');
     assert.equal(normalizeLookupText(null), '');

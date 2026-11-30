@@ -37,6 +37,9 @@ export async function lookupReaderText(rawText: unknown): Promise<ReaderTextLook
     }
     translation = decodeHtml(body.responseData?.translatedText ?? '').trim();
     if (!translation) throw new ReaderTranslationError('MyMemory returned an empty translation. Please try again later.', 503);
+    if (translation.toLocaleLowerCase('en') === text.toLocaleLowerCase('en')) {
+      return { text, translation: '', translationError: 'MyMemory did not find a Russian translation. Select a short phrase around this word for more context.', sourceLanguage: 'en', targetLanguage: 'ru' };
+    }
   } catch (error) {
     if (error instanceof ReaderTranslationError) throw error;
     throw new ReaderTranslationError('MyMemory translation is unavailable right now. Please try again later.', 503);
