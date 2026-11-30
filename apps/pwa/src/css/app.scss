@@ -5308,6 +5308,14 @@ p.lesson-complete__eyebrow,
 .training-library__workspace--dates .training-library__progress-section,
 .training-library__workspace--dates .training-library__date-group { display: contents; }
 
+@media (min-width: 701px) {
+  .training-library--vocabulary .training-library__workspace--dates > .training-library__list { gap: 10px; }
+  .training-library--vocabulary .training-library-card__body { gap: 3px; padding: 12px 14px; }
+  .training-library--vocabulary .training-library-card__title { font-size: 1rem; }
+  .training-library--vocabulary .content-mentor-feedback { gap: 4px; padding: 0 12px 8px; }
+  .training-library--vocabulary .training-library-card__offline { min-height: 42px; padding: 2px 8px 2px 12px; }
+}
+
 /* Shared lesson workspace: readable instructions on the left, practice on the right. */
 .learning-page--lesson .learning-shell { max-width: 1440px; }
 .learning-page--lesson::before,

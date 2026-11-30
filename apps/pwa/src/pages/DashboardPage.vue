@@ -45,7 +45,7 @@
 
           </template>
 
-          <section v-else class="training-library">
+          <section v-else class="training-library" :class="`training-library--${selectedLessonLibrary}`">
             <div class="training-library__heading">
               <div>
                 <p class="learning-start__eyebrow">{{ activeTrainingLibrary.label }}</p>
