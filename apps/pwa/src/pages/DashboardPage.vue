@@ -16,15 +16,14 @@
 
         <section v-else-if="!appStore.session" key="choice" class="learning-start">
           <template v-if="selectedLessonLibrary === 'home'">
-          <HomeLearningBalance />
-          <section class="home-capacity" aria-label="Рекомендация нагрузки на сегодня">
-            <div>
-              <strong>Сегодня: {{ capacity.level === 'high' ? 'содержательный урок' : capacity.level === 'medium' ? 'средний урок' : 'короткий минимум' }}</strong>
-              <p>{{ capacity.reason }}<template v-if="capacity.comparableSessions"> Похожих завершённых занятий: {{ capacity.comparableSessions }}.</template><template v-if="independentPractice.total"> Без образца: {{ independentPractice.independent }}/{{ independentPractice.total }} шагов.</template></p>
-            </div>
-            <q-btn v-if="capacityLesson" color="primary" no-caps :label="`Начать: ${capacityLesson.title}`" @click="offerLessonChoice(capacityLesson)" />
-            <q-btn flat no-caps :label="capacityOverride ? 'Силы появились' : 'Сегодня форс-мажор'" @click="toggleCapacityOverride" />
-          </section>
+          <HomeLearningBalance
+            :capacity="capacity"
+            :capacity-override="capacityOverride"
+            :independent-practice="independentPractice"
+            :available-lessons="availableBalanceLessons"
+            @toggle-capacity-override="toggleCapacityOverride"
+            @start-lesson="startBalanceLesson"
+          />
           <HomeMentorAdvice :statistics="appStore.statisticsSnapshots" :student-id="appStore.studentId" />
 
           <section class="home-work-lists" aria-label="Your learning lists">
@@ -1216,16 +1215,11 @@ const capacityOverride = ref(false);
 const independentPractice = ref({ independent: 0, total: 0 });
 const capacityKey = computed(() => `mentor-ai:capacity-override:${appStore.studentId}:${capacityNow.value.toLocaleDateString('sv-SE')}`);
 const capacity = computed(() => recommendLessonCapacity(currentSuggestion.value, appStore.activitySnapshots, appStore.statisticsSnapshots, capacityOverride.value ? 'recovery' : null, capacityNow.value));
-const capacityLesson = computed(() => {
-  const available = generatedHomeLessons.value.filter((lesson) => lessonProgressState(lesson.templateKey) !== 'completed');
-  const preferred = available.filter((lesson) => lessonEffort(lesson.recommendedStudyWindow) === capacity.value.level);
-  const pool = preferred.length ? preferred : capacity.value.level === 'high' ? available.filter((lesson) => lessonEffort(lesson.recommendedStudyWindow) !== 'recovery') : available;
-  return pool.sort((left, right) => {
-    const leftPriority = newLessonCatalog.value.find((item) => (item.lessonTemplateKey ?? item.id) === left.templateKey)?.priority ?? 0;
-    const rightPriority = newLessonCatalog.value.find((item) => (item.lessonTemplateKey ?? item.id) === right.templateKey)?.priority ?? 0;
-    return rightPriority - leftPriority || right.addedAt.localeCompare(left.addedAt);
-  })[0] ?? null;
-});
+const availableBalanceLessons = computed(() => allHomeLessons.value.filter((lesson) => lessonProgressState(lesson.templateKey) !== 'completed'));
+function startBalanceLesson(templateKey: string) {
+  const lesson = availableBalanceLessons.value.find((item) => item.templateKey === templateKey);
+  if (lesson) offerLessonChoice(lesson);
+}
 function toggleCapacityOverride() {
   capacityOverride.value = !capacityOverride.value;
   try { if (capacityOverride.value) localStorage.setItem(capacityKey.value, 'recovery'); else localStorage.removeItem(capacityKey.value); } catch { /* Current view still responds. */ }
@@ -1562,7 +1556,7 @@ function offerLessonChoice(selected: TrainingLibraryLesson) {
   if (!generated) { void startLibraryLesson(selected); return; }
   const candidates = generatedHomeLessons.value.filter((lesson) => {
     const entry = newLessonCatalog.value.find((item) => (item.lessonTemplateKey ?? item.id) === lesson.templateKey);
-    return entry?.planId === generated.planId && lessonProgressState(lesson.templateKey) !== 'completed';
+    return entry?.planId === generated.planId && lesson.category === selected.category && lessonProgressState(lesson.templateKey) !== 'completed';
   });
   const ranked = (choices: TrainingLibraryLesson[]) => choices.sort((left, right) => {
     if (left.templateKey === selected.templateKey) return -1;

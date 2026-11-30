@@ -45,6 +45,17 @@
     >
       <LearningBalanceGauge :score="balance.balanceScore" />
     </router-link>
+    <div v-if="!loading && !daily.completed" class="home-balance__practice">
+      <div>
+        <strong>{{ capacity.level === 'recovery' ? 'Сегодня достаточно короткой практики' : 'Рекомендуемая нагрузка: ' + (capacity.level === 'high' ? 'обычная' : 'средняя') }}</strong>
+        <span>{{ capacity.reason }}<template v-if="independentPractice.total"> Ответы без образца: {{ independentPractice.independent }}/{{ independentPractice.total }}.</template></span>
+      </div>
+      <button v-if="featuredLesson" type="button" class="home-balance__start" @click="emit('start-lesson', featuredLesson.templateKey)">
+        {{ daily.current!.label }} · {{ featuredLesson.title }} · {{ featuredLesson.minutes }} мин
+      </button>
+      <router-link v-else class="home-balance__start" :to="daily.current!.route">{{ daily.current!.actionLabel }}</router-link>
+      <button type="button" class="home-balance__override" @click="emit('toggle-capacity-override')">{{ capacityOverride ? 'Силы появились' : 'Сегодня форс-мажор' }}</button>
+    </div>
     <div
       v-if="detailsOpen && !loading"
       id="daily-balance-goals"
@@ -105,6 +116,15 @@ import { loadLearningActivityHistory } from 'src/services/learning-activity';
 import { calculateDailyBalanceGoals, calculateLearningBalance, summarizeRecentLearningActivity, type LearningBalanceRow } from 'src/services/learning-balance';
 import { loadMovieLearningReports, refreshMovieLearningReportsFromCloud } from 'src/services/movie-learning-reports';
 import { summarizeMovieViewing } from 'src/services/movie-viewing-summary';
+import { selectBalanceLesson, type BalanceLessonChoice } from 'src/services/balance-lesson-selection';
+import type { CapacityRecommendation, IndependentPractice } from 'src/services/lesson-capacity';
+const props = defineProps<{
+  capacity: CapacityRecommendation;
+  capacityOverride: boolean;
+  independentPractice: IndependentPractice;
+  availableLessons: BalanceLessonChoice[];
+}>();
+const emit = defineEmits<{ 'start-lesson': [templateKey: string]; 'toggle-capacity-override': [] }>();
 const events = ref<LearningActivityEvent[]>([]);
 const movies = ref<MovieLearningReport[]>([]);
 const now = ref(new Date());
@@ -123,6 +143,9 @@ const daily = computed(() => {
   const start = new Date(now.value); start.setHours(0, 0, 0, 0);
   return calculateDailyBalanceGoals(events.value, movieSeconds(new Date(start.getTime() - 1)), now.value);
 });
+const featuredLesson = computed(() => daily.value.current
+  ? selectBalanceLesson(daily.value.current.kind, props.capacity.level, props.availableLessons)
+  : null);
 const priorityQueue = computed(() => balance.value.rows
   .filter(row => row.kind !== 'movies' && row.gapPercent > 0 && (daily.value.completed || row.kind !== daily.value.goals[0]!.kind))
   .slice(0, 4));
@@ -171,6 +194,13 @@ onBeforeUnmount(() => {
 .home-balance__status { width: 40px; height: 40px; display: grid; place-items: center; }
 .home-balance__meter { display: grid; justify-items: center; }
 .home-balance__meter :deep(.learning-balance-gauge) { width: 170px; }
+.home-balance__practice { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 12px; border-top: 1px solid var(--app-border); }
+.home-balance__practice > div { flex: 1 1 250px; display: grid; gap: 3px; }
+.home-balance__practice > div > span { color: var(--app-muted-strong); font-size: .9rem; line-height: 1.4; }
+.home-balance__start, .home-balance__override { border-radius: 10px; padding: 10px 12px; font: inherit; cursor: pointer; }
+.home-balance__start { border: 1px solid var(--q-primary); background: var(--q-primary); color: white !important; font-weight: 700; }
+.home-balance__override { border: 1px solid var(--app-border-strong); background: transparent; color: inherit; }
+.home-balance__start:focus-visible, .home-balance__override:focus-visible { outline: 2px solid var(--q-primary); outline-offset: 2px; }
 .home-balance__meter :deep(.learning-balance-score span) { font-size: .65rem; }
 .home-balance__details { grid-column: 1 / -1; padding-top: 16px; border-top: 1px solid var(--app-border); }
 .home-balance__details-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
