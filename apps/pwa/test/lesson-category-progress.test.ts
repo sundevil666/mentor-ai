@@ -70,12 +70,22 @@ describe('lesson category progress', () => {
     assert.equal(generatedLessonCategory(vocabularyLesson), 'vocabulary');
     assert.equal(generatedLessonMode(vocabularyLesson), 'home');
     assert.equal(generatedLessonCategory({
+      lessonTemplateKey: 'weekly-weak-spots-dialogue',
       targetSkills: ['speaking'],
       exercises: [
         { type: 'listening-text', targetSkill: 'speaking' },
         { type: 'dialogue-translation', targetSkill: 'speaking' },
+        { type: 'dialogue-translation', targetSkill: 'speaking' },
       ],
     } as GeneratedLesson), 'speaking');
+    assert.equal(generatedLessonCategory({
+      targetSkills: ['speaking'],
+      exercises: [
+        { type: 'listening-text', targetSkill: 'listening' },
+        { type: 'listening-comprehension', targetSkill: 'listening' },
+        { type: 'dialogue-translation', targetSkill: 'speaking' },
+      ],
+    } as GeneratedLesson), 'listening');
     assert.equal(generatedLessonCategory({ targetSkills: ['grammar'], exercises: [] } as unknown as GeneratedLesson), 'grammar');
     assert.equal(generatedLessonCategory({
       targetSkills: ['grammar', 'review'],

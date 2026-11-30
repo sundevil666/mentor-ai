@@ -2114,7 +2114,7 @@ async function requireCurrentLessonUpdateBeforePlayback() {
     const freshTexts = getLessonOfflineSpeechTexts(freshLesson.exercises);
     if (getSpeechTextsContentVersion(currentTexts) === getSpeechTextsContentVersion(freshTexts)) return false;
 
-    const choice = trainingLibraries[mode].lessons.find((lesson) => lesson.templateKey === templateKey) ?? {
+    const choice = lessonsByTrainingCategory.value[mode].find((lesson) => lesson.templateKey === templateKey) ?? {
       templateKey,
       addedAt: freshLesson.createdAt,
       title: freshLesson.title,
