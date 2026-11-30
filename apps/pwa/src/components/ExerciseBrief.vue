@@ -57,6 +57,9 @@ const mode = computed(() => {
   if (['dialogue-translation', 'repeat-speaking'].includes(props.exercise.type)) {
     return { label: 'Speaking', title: 'Скажи по-английски', taskLabel: 'Задание', icon: 'record_voice_over' };
   }
+  if (props.exercise.type === 'vocabulary-recall' && props.exercise.options?.length) {
+    return { label: 'Vocabulary', title: 'Произнеси ответ', taskLabel: 'Ситуация', icon: 'mic' };
+  }
   return { label: 'Practice', title: 'Собираем точную мысль', taskLabel: 'Что сделать', icon: 'edit_note' };
 });
 </script>

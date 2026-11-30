@@ -32,7 +32,7 @@ describe('typed lesson answer readiness', () => {
 });
 
 describe('spoken lesson input', () => {
-  it('uses choices for closed questions and the recorder for every answer without choices', () => {
+  it('uses the recorder for vocabulary choices and spoken answers', () => {
     assert.equal(requiresSpokenLessonAnswer({ type: 'repeat-speaking' }), true);
     assert.equal(requiresSpokenLessonAnswer({ type: 'dialogue-translation' }), true);
     assert.equal(requiresSpokenLessonAnswer({
@@ -43,7 +43,7 @@ describe('spoken lesson input', () => {
       type: 'vocabulary-recall',
       expectedResponse: 'arrive',
       options: ['arrive', 'leave', 'wait'],
-    }), false);
+    }), true);
     assert.equal(requiresSpokenLessonAnswer({ type: 'listening-text', expectedResponse: 'listened' }), false);
     assert.equal(getLessonExerciseNavigation(true, 0, false, true).nextDisabled, true);
   });

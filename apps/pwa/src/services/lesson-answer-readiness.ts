@@ -24,6 +24,7 @@ export function requiresSpokenLessonAnswer(
   exercise: Pick<Exercise, 'type' | 'expectedResponse' | 'options'>,
 ): boolean {
   if (exercise.type === 'dialogue-translation' || exercise.type === 'repeat-speaking') return true;
+  if (exercise.type === 'vocabulary-recall' && exercise.options?.length && exercise.expectedResponse?.trim()) return true;
   return exercise.type !== 'listening-text'
     && Boolean(exercise.expectedResponse?.trim())
     && !exercise.options?.length;

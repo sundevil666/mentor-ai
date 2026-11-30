@@ -249,6 +249,13 @@
               <section class="exercise-workspace" aria-label="Ответ и проверка">
                 <div class="exercise-workspace__heading"><q-icon name="forum" size="20px" /><h2>Твой ответ</h2></div>
 
+              <div v-if="currentExercise.type === 'vocabulary-recall' && currentExercise.options?.length" class="spoken-vocabulary-options">
+                <strong>Выбери подходящий вариант и произнеси его вслух</strong>
+                <ul>
+                  <li v-for="option in currentExercise.options" :key="option">{{ option }}</li>
+                </ul>
+              </div>
+
               <div v-if="dialogueExpectedText" class="dialogue-drill__native">
                 <div class="lesson-answer-reveal__header">
                   <span>Образец ответа</span>
@@ -337,8 +344,8 @@
                 hide-bottom-space
                 :label="isRecognizingSpeech ? 'Предварительный текст — ещё не проверен' : 'Распознанная речь'"
                 outlined
-                :readonly="isRecognizingSpeech || !speechRecognitionCaptured || dialogueAnswerStatus === 'correct'"
-                :tabindex="!isRecognizingSpeech && speechRecognitionCaptured && dialogueAnswerStatus === 'incorrect' ? 0 : -1"
+                :readonly="currentExercise.type === 'vocabulary-recall' || isRecognizingSpeech || !speechRecognitionCaptured || dialogueAnswerStatus === 'correct'"
+                :tabindex="currentExercise.type !== 'vocabulary-recall' && !isRecognizingSpeech && speechRecognitionCaptured && dialogueAnswerStatus === 'incorrect' ? 0 : -1"
                 @update:model-value="onDialogueTranscriptCorrection"
               >
                 <template v-if="dialogueAnswerStatus !== 'idle'" #append>
@@ -348,7 +355,7 @@
                   />
                 </template>
               </q-input>
-              <small v-if="!isRecognizingSpeech && speechRecognitionCaptured && dialogueAnswerStatus === 'incorrect'">
+              <small v-if="currentExercise.type !== 'vocabulary-recall' && !isRecognizingSpeech && speechRecognitionCaptured && dialogueAnswerStatus === 'incorrect'">
                 Если распознавание ошиблось, исправь текст выше. Проверка обновится без повторной записи.
               </small>
               </section>
@@ -1966,7 +1973,9 @@ function applyDialogueTranscript(transcript: string, recognitionRunId: number) {
   if (recognitionRunId !== dialogueRecognitionRunId || !transcript.trim() || dialogueAnswerStatus.value === 'correct') return;
   const expected = dialogueExpectedText.value;
   const bestTranscript = chooseBestDialogueTranscript(answer.value, transcript, expected);
-  const matchesExpected = isConfidentDialogueAnswer(bestTranscript, expected);
+  const matchesExpected = currentExercise.value?.type === 'vocabulary-recall'
+    ? isExactDialogueAnswer(bestTranscript, expected)
+    : isConfidentDialogueAnswer(bestTranscript, expected);
   answer.value = bestTranscript;
   speechRecognitionCaptured.value = true;
   dialogueAnswerStatus.value = matchesExpected ? 'correct' : 'incorrect';
