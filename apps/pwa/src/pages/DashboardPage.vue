@@ -23,47 +23,25 @@
             :available-lessons="availableBalanceLessons"
             @toggle-capacity-override="toggleCapacityOverride"
             @start-lesson="startBalanceLesson"
+            @featured-lesson-change="featuredBalanceLessonKey = $event"
           />
           <HomeMentorAdvice :statistics="appStore.statisticsSnapshots" :student-id="appStore.studentId" />
 
-          <section class="home-work-lists" aria-label="Your learning lists">
-            <q-tabs v-model="selectedHomeListTab" dense no-caps align="justify" active-color="primary" indicator-color="primary" class="home-work-tabs">
-              <q-tab name="required" icon="priority_high" :label="`Priority · ${requiredLessonItems.length}`" />
-              <q-tab name="started" icon="play_circle" :label="`In progress · ${startedContentItems.length}`" />
-            </q-tabs>
-            <q-tab-panels v-model="selectedHomeListTab" animated swipeable class="home-work-panels" :class="`home-work-panels--${selectedHomeListTab}`">
-              <q-tab-panel name="required" class="home-work-panel home-work-panel--required">
-                <div v-if="requiredLessonItems.length" class="home-work-list">
-                  <article v-for="item in requiredLessonItems" :key="item.id" class="priority-link home-work-card home-work-card--required" :class="{ 'priority-link--resume': item.kind === 'paused' }">
-                    <button type="button" class="priority-link__main" @click="openRequiredLesson(item)">
-                      <q-icon :name="lessonCategoryIcon(item.category)" size="26px" />
-                      <span>
-                        <small>{{ item.status }} · {{ item.skillLabel }}<template v-if="item.progress !== null"> · {{ item.progress }}%</template></small>
-                        <strong>{{ item.title }}</strong>
-                      </span>
-                      <q-icon name="arrow_forward" size="24px" />
-                    </button>
-                  </article>
-                </div>
-                <p v-else class="home-work-empty">Block is empty</p>
-              </q-tab-panel>
-              <q-tab-panel name="started" class="home-work-panel home-work-panel--started">
-                <div v-if="startedContentItems.length" class="home-work-list">
-                  <article v-for="item in startedContentItems" :key="item.id" class="priority-link priority-link--resume home-work-card home-work-card--started">
-                    <button type="button" class="priority-link__main" @click="openStartedContent(item)">
-                      <q-icon :name="item.icon" size="26px" />
-                      <span>
-                        <small>{{ item.label }}<template v-if="item.progress !== null"> · {{ item.progress }}%</template></small>
-                        <strong>{{ item.title }}</strong>
-                      </span>
-                      <q-icon name="arrow_forward" size="24px" />
-                    </button>
-                  </article>
-                </div>
-                <p v-else class="home-work-empty">Block is empty</p>
-              </q-tab-panel>
-            </q-tab-panels>
-          </section>
+          <details v-if="visibleStartedContentItems.length" class="home-work-lists">
+            <summary class="home-work-summary">В процессе · {{ visibleStartedContentItems.length }}</summary>
+            <div class="home-work-list">
+              <article v-for="item in visibleStartedContentItems" :key="item.id" class="priority-link priority-link--resume home-work-card home-work-card--started">
+                <button type="button" class="priority-link__main" @click="openStartedContent(item)">
+                  <q-icon :name="item.icon" size="26px" />
+                  <span>
+                    <small>{{ item.label }} · {{ item.progress }}%</small>
+                    <strong>{{ item.title }}</strong>
+                  </span>
+                  <q-icon name="arrow_forward" size="24px" />
+                </button>
+              </article>
+            </div>
+          </details>
 
           </template>
 
@@ -703,8 +681,6 @@ import {
   formatClockTime,
   getSentenceStartWordIndexes,
   normalizeListeningSentence,
-  readHomePreference,
-  saveHomePreference,
   tokenizeListeningText,
 } from 'src/services/dashboard-listening';
 import { useRoute, useRouter } from 'vue-router';
@@ -764,7 +740,6 @@ import {
 } from 'src/services/user-preferences';
 import { useAppStore } from 'src/stores/app-store';
 import {
-  calculateLessonSessionProgress,
   canFinishRepeatedLesson,
   getLessonExerciseNavigation,
 } from 'src/services/home-lesson-progress';
@@ -783,14 +758,12 @@ import {
   buildGeneratedLessonLinks,
   generatedLessonCategory,
   mergeAvailableLessonCatalog,
-  selectProgressLessonCatalog,
   type LessonProgressState,
 } from 'src/services/lesson-category-progress';
 import { isLessonAnswerReady, requiresExactLessonAnswer, requiresSpokenLessonAnswer } from 'src/services/lesson-answer-readiness';
 import { audioLibrary } from 'src/services/audio-library';
 import { storyLibrary } from 'src/services/story-library';
 import { loadAllContentProgress } from 'src/services/content-progress';
-import { belongsToRequiredLessons, belongsToStartedLessons } from 'src/services/home-lesson-lists';
 import { selectUnfinishedStartedContent, type StartedContentState } from 'src/services/home-started-content';
 import { listPersonalBooks, type PersonalBook } from 'src/services/personal-book-library';
 import HomeLearningBalance from 'src/components/HomeLearningBalance.vue';
@@ -827,18 +800,6 @@ type TrainingLibraryKey = 'home' | DashboardTrainingCategory;
 type LessonReturnDestination = TrainingLibraryKey | 'specific-lessons';
 type TrainingLibraryLesson = LessonChoice & { addedAt: string; mode: 'home' | 'listening' | 'speaking'; minutes: number; concept?: GeneratedLesson['concept']; recommendedStudyWindow?: string };
 type HomeLesson = TrainingLibraryLesson & { category: DashboardTrainingCategory; skillLabel: string };
-type HomeListTab = 'required' | 'started';
-type RequiredLessonItem = {
-  id: string;
-  kind: 'paused' | 'remote' | 'lesson';
-  sessionId: string;
-  lesson?: HomeLesson;
-  title: string;
-  category: DashboardTrainingCategory;
-  skillLabel: string;
-  status: string;
-  progress: number | null;
-};
 type StartedContentItem = {
   id: string;
   category: 'lesson' | 'audio' | 'reading';
@@ -870,9 +831,8 @@ const isListeningRepeatEnabled = ref(false);
 const isListeningTranslationVisible = ref(false);
 const isListeningPlaylistVisible = ref(false);
 const isLessonLibraryVisible = ref(false);
-const savedHomeListTab = readHomePreference('mentor-ai:home-list-tab');
-const selectedHomeListTab = ref<HomeListTab>(savedHomeListTab === 'started' ? 'started' : 'required');
 const rawStartedContent = ref<ReturnType<typeof selectUnfinishedStartedContent>>([]);
+const featuredBalanceLessonKey = ref<string | null>(null);
 const personalBooks = ref<PersonalBook[]>([]);
 const selectedLessonLibrary = ref<TrainingLibraryKey>(resolveDashboardTrainingCategory(route.query.training) ?? 'home');
 const lessonReturnDestination = ref<LessonReturnDestination>('home');
@@ -1216,9 +1176,14 @@ const independentPractice = ref({ independent: 0, total: 0 });
 const capacityKey = computed(() => `mentor-ai:capacity-override:${appStore.studentId}:${capacityNow.value.toLocaleDateString('sv-SE')}`);
 const capacity = computed(() => recommendLessonCapacity(currentSuggestion.value, appStore.activitySnapshots, appStore.statisticsSnapshots, capacityOverride.value ? 'recovery' : null, capacityNow.value));
 const availableBalanceLessons = computed(() => allHomeLessons.value.filter((lesson) => lessonProgressState(lesson.templateKey) !== 'completed'));
-function startBalanceLesson(templateKey: string) {
+async function startBalanceLesson(templateKey: string) {
   const lesson = availableBalanceLessons.value.find((item) => item.templateKey === templateKey);
-  if (lesson) offerLessonChoice(lesson);
+  if (!lesson) return;
+  const paused = appStore.pausedSessions.find((session) => (session.lesson.lessonTemplateKey ?? session.lesson.id) === templateKey);
+  if (paused) { await resumePausedLesson(paused.id); return; }
+  const remote = appStore.remoteSessionHandoffs.find((session) => (session.lesson.lessonTemplateKey ?? session.lesson.id) === templateKey);
+  if (remote) { await continueFromDevice(remote.id); return; }
+  offerLessonChoice(lesson);
 }
 function toggleCapacityOverride() {
   capacityOverride.value = !capacityOverride.value;
@@ -1379,73 +1344,6 @@ async function refreshStartedContent() {
   rawStartedContent.value = selectUnfinishedStartedContent(progress);
   personalBooks.value = books;
 }
-const homeLessonQueue = computed(() => {
-  return [...allHomeLessons.value].sort((left, right) => (
-    right.addedAt.localeCompare(left.addedAt) || left.templateKey.localeCompare(right.templateKey)
-  ));
-});
-function lessonSessionProgress(session: typeof appStore.pausedSessions[number]) {
-  return calculateLessonSessionProgress(session.currentExerciseIndex, session.lesson.exercises.length);
-}
-const requiredLessonItems = computed<RequiredLessonItem[]>(() => {
-  const requiredLessons = selectProgressLessonCatalog(fetchedLessonCatalog.value, newLessonCatalog.value)
-    .filter((lesson) => lesson.doFirst === true);
-  const requiredKeys = new Set(requiredLessons.flatMap((lesson) => [lesson.id, lesson.lessonTemplateKey].filter(
-    (key): key is string => Boolean(key),
-  )));
-  const localAttempts = new Map(appStore.pausedSessions.map((session) => [
-    session.lesson.lessonTemplateKey ?? session.lesson.id,
-    session,
-  ]));
-  const remoteAttempts = new Map(appStore.remoteSessionHandoffs.map((session) => [
-    session.lesson.lessonTemplateKey ?? session.lesson.id,
-    session,
-  ]));
-
-  return homeLessonQueue.value
-    .filter((lesson) => belongsToRequiredLessons(
-      requiredKeys.has(lesson.templateKey),
-      lessonProgressState(lesson.templateKey) === 'completed',
-    ))
-    .map((lesson): RequiredLessonItem => {
-      const local = localAttempts.get(lesson.templateKey);
-      const remote = remoteAttempts.get(lesson.templateKey);
-      if (local) return {
-        id: `paused:${local.id}`,
-        kind: 'paused',
-        sessionId: local.id,
-        lesson,
-        title: lesson.title,
-        category: lesson.category,
-        skillLabel: lesson.skillLabel,
-        status: 'Must finish',
-        progress: lessonSessionProgress(local),
-      };
-      if (remote) return {
-        id: `remote:${remote.id}`,
-        kind: 'remote',
-        sessionId: remote.id,
-        lesson,
-        title: lesson.title,
-        category: lesson.category,
-        skillLabel: lesson.skillLabel,
-        status: 'Must finish',
-        progress: calculateLessonSessionProgress(remote.currentExerciseIndex, remote.lesson.exercises.length),
-      };
-      return {
-        id: `lesson:${lesson.templateKey}`,
-        kind: 'lesson',
-        sessionId: '',
-        lesson,
-        title: lesson.title,
-        category: lesson.category,
-        skillLabel: lesson.skillLabel,
-        status: 'Must complete',
-        progress: null,
-      };
-    });
-});
-
 const startedContentItems = computed<StartedContentItem[]>(() => {
   const lessons = new Map<string, HomeLesson>();
   for (const lesson of allHomeLessons.value) lessons.set(lesson.templateKey, lesson);
@@ -1453,9 +1351,6 @@ const startedContentItems = computed<StartedContentItem[]>(() => {
     const lesson = allHomeLessons.value.find((candidate) => candidate.templateKey === (generated.lessonTemplateKey ?? generated.id));
     if (lesson) lessons.set(generated.id, lesson);
   }
-  const requiredKeys = new Set(selectProgressLessonCatalog(fetchedLessonCatalog.value, newLessonCatalog.value)
-    .filter((lesson) => lesson.doFirst === true)
-    .flatMap((lesson) => [lesson.id, lesson.lessonTemplateKey].filter((key): key is string => Boolean(key))));
   const audios = new Map([...audioLibrary, ...storyLibrary].map((item) => [item.id, item]));
   const books = new Map(personalBooks.value.map((book) => [book.id, book]));
 
@@ -1494,10 +1389,14 @@ const startedContentItems = computed<StartedContentItem[]>(() => {
   };
 
   return rawStartedContent.value
-    .filter((item) => item.category !== 'lesson' || belongsToStartedLessons(requiredKeys.has(item.contentId), item.progress))
     .map(resolveItem)
     .filter((item): item is StartedContentItem => item !== null);
 });
+const visibleStartedContentItems = computed(() => startedContentItems.value.filter((item) => {
+  if (item.category !== 'lesson' || !featuredBalanceLessonKey.value) return true;
+  const generated = newLessonCatalog.value.find((lesson) => lesson.id === item.contentId);
+  return (generated?.lessonTemplateKey ?? item.contentId) !== featuredBalanceLessonKey.value;
+}));
 
 const fetchedLessonCatalog = ref<GeneratedLesson[]>([]);
 const lessonBackLabel = computed(() => {
@@ -1759,8 +1658,6 @@ onUnmounted(() => {
   window.removeEventListener('mentor-ai:daily-server-maintenance-finished', handleDailyMaintenanceFinished);
 });
 
-watch(selectedHomeListTab, (tab) => saveHomePreference('mentor-ai:home-list-tab', tab));
-
 watch(
   () => route.query.training,
   (training) => {
@@ -1867,18 +1764,6 @@ watch([activeWordIndex, activeWordEndIndex], () => {
 async function startHomeLesson(lesson: HomeLesson) {
   lessonReturnDestination.value = 'home';
   offerLessonChoice(lesson);
-}
-
-async function openRequiredLesson(item: RequiredLessonItem) {
-  if (item.kind === 'paused') {
-    await resumePausedLesson(item.sessionId);
-    return;
-  }
-  if (item.kind === 'remote') {
-    await continueFromDevice(item.sessionId);
-    return;
-  }
-  if (item.lesson) await startHomeLesson(item.lesson);
 }
 
 async function openStartedContent(item: StartedContentItem) {

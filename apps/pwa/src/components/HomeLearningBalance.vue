@@ -66,9 +66,6 @@
           <strong>Your balance priorities</strong>
           <span>One required minimum · the rest are optional next steps</span>
         </div>
-        <router-link :to="{ name: 'learning-balance' }">
-          View balance
-        </router-link>
       </div>
       <ul class="home-balance__goal-list">
         <li
@@ -81,13 +78,7 @@
             size="22px"
           />
           <span><small>Required today · critical priority</small><strong>{{ daily.goals[0]!.label }}</strong></span>
-          <router-link
-            v-if="!daily.completed"
-            :to="daily.goals[0]!.route"
-          >
-            Start
-          </router-link>
-          <small v-else>Completed</small>
+          <small v-if="daily.completed">Completed</small>
         </li>
         <li
           v-for="(entry, index) in priorityQueue"
@@ -109,7 +100,7 @@
   </section>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { LearningActivityEvent, MovieLearningReport } from '@mentor-ai/shared';
 import LearningBalanceGauge from './LearningBalanceGauge.vue';
 import { loadLearningActivityHistory } from 'src/services/learning-activity';
@@ -124,7 +115,7 @@ const props = defineProps<{
   independentPractice: IndependentPractice;
   availableLessons: BalanceLessonChoice[];
 }>();
-const emit = defineEmits<{ 'start-lesson': [templateKey: string]; 'toggle-capacity-override': [] }>();
+const emit = defineEmits<{ 'start-lesson': [templateKey: string]; 'toggle-capacity-override': []; 'featured-lesson-change': [templateKey: string | null] }>();
 const events = ref<LearningActivityEvent[]>([]);
 const movies = ref<MovieLearningReport[]>([]);
 const now = ref(new Date());
@@ -146,6 +137,7 @@ const daily = computed(() => {
 const featuredLesson = computed(() => daily.value.current
   ? selectBalanceLesson(daily.value.current.kind, props.capacity.level, props.availableLessons)
   : null);
+watch(featuredLesson, (lesson) => emit('featured-lesson-change', lesson?.templateKey ?? null), { immediate: true });
 const priorityQueue = computed(() => balance.value.rows
   .filter(row => row.kind !== 'movies' && row.gapPercent > 0 && (daily.value.completed || row.kind !== daily.value.goals[0]!.kind))
   .slice(0, 4));
