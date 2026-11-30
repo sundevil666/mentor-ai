@@ -2015,6 +2015,7 @@ body.body--dark .home-work-card--started { --category-accent: #38bdf8; --categor
 .mobile-start-dock__button--grammar { --dock-accent: #7155b9; --dock-soft: #eee8fa; }
 .mobile-start-dock__button--listening { --dock-accent: #1769dc; --dock-soft: #e3efff; }
 .mobile-start-dock__button--speaking { --dock-accent: #d03d70; --dock-soft: #ffe5ee; }
+.mobile-start-dock__button--vocabulary { --dock-accent: #0b7f9c; --dock-soft: #e1f4f8; display: none; }
 .mobile-start-dock__button--patterns { --dock-accent: #7340d8; --dock-soft: #efe5ff; }
 .mobile-start-dock__button--audio { --dock-accent: #cf6814; --dock-soft: #fff0dd; }
 .mobile-start-dock__button--stories { --dock-accent: #198754; --dock-soft: #e1f5e9; }
@@ -2024,6 +2025,7 @@ body.body--dark .mobile-start-dock__button--home { --dock-accent: #70d7ca; --doc
 body.body--dark .mobile-start-dock__button--grammar { --dock-accent: #c4aff0; --dock-soft: #312846; }
 body.body--dark .mobile-start-dock__button--listening { --dock-accent: #83b9f1; --dock-soft: #182f48; }
 body.body--dark .mobile-start-dock__button--speaking { --dock-accent: #ee9fba; --dock-soft: #412534; }
+body.body--dark .mobile-start-dock__button--vocabulary { --dock-accent: #83c9d8; --dock-soft: #183b43; }
 body.body--dark .mobile-start-dock__button--patterns { --dock-accent: #c3a4ef; --dock-soft: #332846; }
 body.body--dark .mobile-start-dock__button--audio { --dock-accent: #efad70; --dock-soft: #422e1f; }
 body.body--dark .mobile-start-dock__button--stories { --dock-accent: #8dcea3; --dock-soft: #20382a; }
@@ -2052,6 +2054,16 @@ body.body--dark .mobile-start-dock__button--movies { --dock-accent: #f1a08f; --d
   min-width: 0;
   white-space: nowrap;
   text-align: center;
+}
+
+@media (min-width: 1000px) {
+  .mobile-start-dock {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    max-width: 630px;
+    width: min(630px, calc(100vw - 24px));
+  }
+
+  .mobile-start-dock__button--vocabulary { display: grid; }
 }
 
 .videos-page {

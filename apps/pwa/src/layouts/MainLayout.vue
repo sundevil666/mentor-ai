@@ -518,7 +518,7 @@ const router = useRouter();
 const primaryNavigationItems: Array<{
   label: string;
   icon: string;
-  tone: 'home' | 'grammar' | 'listening' | 'speaking' | 'patterns' | 'audio' | 'stories' | 'movies';
+  tone: 'home' | 'grammar' | 'listening' | 'speaking' | 'vocabulary' | 'patterns' | 'audio' | 'stories' | 'movies';
   desktopOnly?: boolean;
   to: RouteLocationRaw;
   isActive: () => boolean;
@@ -550,6 +550,13 @@ const primaryNavigationItems: Array<{
     tone: 'speaking',
     to: { name: 'dashboard', query: { training: 'speaking' } },
     isActive: () => route.name === 'dashboard' && activeDashboardTraining.value === 'speaking',
+  },
+  {
+    label: 'Vocab',
+    icon: 'translate',
+    tone: 'vocabulary',
+    to: { name: 'dashboard', query: { training: 'vocabulary' } },
+    isActive: () => route.name === 'dashboard' && activeDashboardTraining.value === 'vocabulary',
   },
   {
     label: 'Phrases',
