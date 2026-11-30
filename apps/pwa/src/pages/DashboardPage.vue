@@ -1318,13 +1318,14 @@ function lessonProgressState(templateKey: string): LessonProgressState {
   }
   return 'new';
 }
-const hasLessonDates = computed(() => selectedLessonLibrary.value === 'speaking' || selectedLessonLibrary.value === 'listening');
+const hasLessonDates = computed(() => selectedLessonLibrary.value === 'speaking' || selectedLessonLibrary.value === 'listening' || selectedLessonLibrary.value === 'vocabulary');
 function readSelectedLessonDate(category: string): string | null {
   try { return localStorage.getItem(`mentor-ai:${category}-selected-date`); } catch { return null; }
 }
 const savedLessonDates = ref<Record<string, string | null>>({
   speaking: readSelectedLessonDate('speaking'),
   listening: readSelectedLessonDate('listening'),
+  vocabulary: readSelectedLessonDate('vocabulary'),
 });
 const activeLessonDates = computed(() => groupLessonDates(
   activeTrainingLibrary.value.lessons,
@@ -1556,7 +1557,7 @@ function offerLessonChoice(selected: TrainingLibraryLesson) {
   if (!generated) { void startLibraryLesson(selected); return; }
   const candidates = generatedHomeLessons.value.filter((lesson) => {
     const entry = newLessonCatalog.value.find((item) => (item.lessonTemplateKey ?? item.id) === lesson.templateKey);
-    return entry?.planId === generated.planId && lesson.category === selected.category && lessonProgressState(lesson.templateKey) !== 'completed';
+    return entry?.planId === generated.planId && lesson.category === generatedLessonCategory(generated) && lessonProgressState(lesson.templateKey) !== 'completed';
   });
   const ranked = (choices: TrainingLibraryLesson[]) => choices.sort((left, right) => {
     if (left.templateKey === selected.templateKey) return -1;
