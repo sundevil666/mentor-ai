@@ -1,7 +1,5 @@
 import type { ReaderTextLookup } from '@mentor-ai/shared';
-import { config } from '../config/env.js';
-
-const googleTranslateUrl = 'https://translation.googleapis.com/language/translate/v2';
+const myMemoryUrl = 'https://api.mymemory.translated.net/get';
 const dictionaryUrl = 'https://api.dictionaryapi.dev/api/v2/entries/en';
 const datamuseUrl = 'https://api.datamuse.com/words';
 const phoneticCache = new Map<string, string | null>();
@@ -12,21 +10,6 @@ export class ReaderTranslationError extends Error {
   }
 }
 
-export function googleTranslationFailure(status: number, reason = ''): ReaderTranslationError {
-  if (status === 403 && /daily limit|daily quota|day.*quota/i.test(reason)) {
-    return new ReaderTranslationError('The Google Cloud project reached its daily translation limit. This is separate from the monthly character counter shown here. Translation should return after the project limit resets.', 429);
-  }
-  if (status === 429 || (status === 403 && /rate limit|rate.?limit|per.minute|too many requests/i.test(reason))) {
-    return new ReaderTranslationError('Google Cloud is rejecting translation requests because of a project rate limit. This is separate from the monthly counter. If it happens on the first word after a long pause, check the project translation quotas and billing settings; repeated retries will not help.', 429);
-  }
-  if (status === 403 && /quota|limit/i.test(reason)) {
-    return new ReaderTranslationError('A Google Cloud project translation limit was reached. It is separate from the monthly character counter shown here. Check the project quotas if this continues.', 429);
-  }
-  if (status === 403) {
-    return new ReaderTranslationError('Google Cloud rejected the translation request. The project API key or billing settings may need attention; the monthly character counter does not explain this error.', 503);
-  }
-  return new ReaderTranslationError('Google translation is temporarily unavailable. Please try again later.', 503);
-}
 const arpabetToIpa: Record<string, string> = {
   AA: 'ɑ', AE: 'æ', AH: 'ʌ', AO: 'ɔ', AW: 'aʊ', AY: 'aɪ', B: 'b', CH: 'tʃ', D: 'd', DH: 'ð',
   EH: 'ɛ', ER: 'ɝ', EY: 'eɪ', F: 'f', G: 'ɡ', HH: 'h', IH: 'ɪ', IY: 'i', JH: 'dʒ', K: 'k', L: 'l',
@@ -37,35 +20,26 @@ const arpabetToIpa: Record<string, string> = {
 export async function lookupReaderText(rawText: unknown): Promise<ReaderTextLookup> {
   const text = normalizeLookupText(rawText);
   if (!text) throw new Error('Select an English word or phrase first.');
-  if (text.length > 500) throw new Error('Select no more than 500 characters.');
-  if (!config.googleTranslateApiKey) {
-    return {
-      text,
-      translation: '',
-      translationError: 'Translation is unavailable because Google Cloud Translation is not configured on the server.',
-      sourceLanguage: 'en',
-      targetLanguage: 'ru',
-    };
-  }
+  if (Buffer.byteLength(text, 'utf8') > 500) throw new Error('Select no more than 500 bytes of text for translation.');
 
   let translation = '';
   try {
-    const response = await fetch(`${googleTranslateUrl}?key=${encodeURIComponent(config.googleTranslateApiKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      body: JSON.stringify({ q: text, source: 'en', target: 'ru', format: 'text' }),
-    });
-    if (!response.ok) {
-      const body = await response.json().catch(() => null) as { error?: { message?: string; errors?: Array<{ reason?: string }> } } | null;
-      const reason = [body?.error?.message, ...(body?.error?.errors?.map((item) => item.reason) ?? [])].filter(Boolean).join(' ');
-      throw googleTranslationFailure(response.status, reason);
+    const url = new URL(myMemoryUrl);
+    url.searchParams.set('q', text);
+    url.searchParams.set('langpair', 'en|ru');
+    const response = await fetch(url, { signal: AbortSignal.timeout(8_000) });
+    const body = await response.json() as { responseStatus?: number; responseData?: { translatedText?: string }; quotaFinished?: boolean };
+    if (response.status === 429 || body.quotaFinished || body.responseStatus === 429 || body.responseStatus === 403) {
+      throw new ReaderTranslationError('MyMemory free translation limit is reached. Please try again tomorrow.', 429);
     }
-    const body = await response.json() as { data?: { translations?: Array<{ translatedText?: string }> } };
-    translation = decodeHtml(body.data?.translations?.[0]?.translatedText ?? '').trim();
-    if (!translation) throw new Error('Google returned an empty translation.');
+    if (!response.ok || body.responseStatus !== 200) {
+      throw new ReaderTranslationError('MyMemory translation is unavailable right now. Please try again later.', 503);
+    }
+    translation = decodeHtml(body.responseData?.translatedText ?? '').trim();
+    if (!translation) throw new ReaderTranslationError('MyMemory returned an empty translation. Please try again later.', 503);
   } catch (error) {
     if (error instanceof ReaderTranslationError) throw error;
-    throw new ReaderTranslationError('Google translation is temporarily unavailable. Please try again later.', 503);
+    throw new ReaderTranslationError('MyMemory translation is unavailable right now. Please try again later.', 503);
   }
 
   return {

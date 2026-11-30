@@ -2,7 +2,7 @@ import type { PersonalReadingBookArchive } from '@mentor-ai/shared';
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
-import { fetchLearningActivityTotals, fetchOfflineLessons, fetchReaderTextLookup, fetchReadingResumeSnapshot, fetchTranslationUsage, ReaderTranslationSignInRequiredError, requestMovieChatReply, saveReadingTranscripts, synchronizePersonalReadingBooks, synchronizeContentProgress, synchronizeLearningActivity, synchronizeLearningEvidence, synchronizeStatisticsSnapshots, upsertSessionHandoff } from '../src/services/api-client.js';
+import { fetchLearningActivityTotals, fetchOfflineLessons, fetchReaderTextLookup, fetchReadingResumeSnapshot, readMyMemoryUsage, ReaderTranslationSignInRequiredError, requestMovieChatReply, saveReadingTranscripts, synchronizePersonalReadingBooks, synchronizeContentProgress, synchronizeLearningActivity, synchronizeLearningEvidence, synchronizeStatisticsSnapshots, upsertSessionHandoff } from '../src/services/api-client.js';
 
 class MemoryStorage implements Storage {
   private readonly values = new Map<string, string>();
@@ -60,29 +60,20 @@ describe('PWA API client', () => {
     assert.equal(calls, 1);
   });
 
-  it('counts translations locally and synchronizes one absolute snapshot per day', async () => {
+  it('counts successful MyMemory translations locally for the current day', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     globalThis.fetch = async (url, init) => {
       calls.push({ url: String(url), init });
       if (String(url).endsWith('/api/reader/lookup')) {
         return jsonResponse({ text: 'hello', translation: 'привет', sourceLanguage: 'en', targetLanguage: 'ru' });
       }
-      return jsonResponse({
-        period: new Date().toISOString().slice(0, 7), usedCharacters: 5, limitCharacters: 450_000,
-        remainingCharacters: 449_995, percentUsed: 0, configured: true, exhausted: false,
-      });
+      throw new Error('Unexpected request');
     };
 
     await fetchReaderTextLookup('hello');
-    const firstUsage = await fetchTranslationUsage();
-    const secondUsage = await fetchTranslationUsage();
-
-    assert.equal(firstUsage.usedCharacters, 5);
-    assert.equal(secondUsage.usedCharacters, 5);
-    assert.equal(calls.filter((call) => call.url.endsWith('/api/reader/usage')).length, 1);
-    const snapshot = calls.find((call) => call.url.endsWith('/api/reader/usage'))!;
-    assert.equal(snapshot.init?.method, 'POST');
-    assert.equal(JSON.parse(String(snapshot.init?.body)).usedCharacters, 5);
+    assert.equal(readMyMemoryUsage().characters, 5);
+    assert.equal(calls.length, 1);
+    assert.equal(readMyMemoryUsage(new Date(Date.now() + 86_400_000)).characters, 0);
   });
 
   it('explains an expired Google session without counting a failed translation', async () => {
@@ -91,7 +82,7 @@ describe('PWA API client', () => {
       headers: { 'Content-Type': 'application/json' },
     });
     await assert.rejects(fetchReaderTextLookup('hello'), ReaderTranslationSignInRequiredError);
-    assert.equal(localStorage.getItem('mentor-ai:translation-usage:v1'), null);
+    assert.equal(localStorage.getItem('mentor-ai:mymemory-usage:v1'), null);
   });
 
   it('sends learning evidence envelopes to synchronization', async () => {

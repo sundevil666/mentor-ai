@@ -6,7 +6,6 @@ import type { RequestHandler } from 'express';
 import { lookupReaderPhonetic, lookupReaderText, ReaderTranslationError } from '../services/reader-lookup.service.js';
 import type { PersonalReadingBookArchive, ReaderVocabularyItem, ReadingTranscriptChunk } from '@mentor-ai/shared';
 import { learningStateService } from '../services/learning-state.service.js';
-import { getTranslationUsage, synchronizeTranslationUsageDevice, TranslationLimitError } from '../services/translation-usage.service.js';
 import { storeReadingTranscripts } from '../services/reading-transcripts.service.js';
 import { storeReadingPageSpeech } from '../services/reading-page-speech.service.js';
 
@@ -15,24 +14,8 @@ export const translateReaderText: RequestHandler = async (req, res, _next) => {
     res.json({ data: await lookupReaderText(req.body?.text) });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Translation is unavailable right now.';
-    const status = error instanceof ReaderTranslationError ? error.statusCode : error instanceof TranslationLimitError ? 429 : message.startsWith('Select ') ? 400 : 502;
+    const status = error instanceof ReaderTranslationError ? error.statusCode : message.startsWith('Select ') ? 400 : 502;
     res.status(status).json({ data: { message } });
-  }
-};
-
-export const getReaderTranslationUsage: RequestHandler = async (_req, res, next) => {
-  try {
-    res.json({ data: await getTranslationUsage() });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const synchronizeReaderTranslationUsage: RequestHandler = async (req, res, next) => {
-  try {
-    res.json({ data: await synchronizeTranslationUsageDevice(req.body ?? {}) });
-  } catch (error) {
-    next(error);
   }
 };
 

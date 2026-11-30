@@ -83,7 +83,6 @@ import { runServerMaintenance } from 'src/services/server-maintenance';
 import { syncBookReadingAnalytics } from 'src/services/book-reading-analytics';
 import { syncReaderVocabulary } from 'src/services/reader-vocabulary';
 import { fetchNewLessonCatalog } from 'src/services/offline-lesson-updates';
-import { fetchTranslationUsage } from 'src/services/api-client';
 import { pendingMovieLearningReportCount, syncMovieLearningReports } from 'src/services/movie-learning-reports';
 import { checkLessonReminder, snoozeLessonReminder } from 'src/services/lesson-reminder';
 
@@ -448,13 +447,12 @@ async function runDailyServerMaintenance() {
       () => syncReaderVocabulary(appStore.studentId),
       () => syncMovieLearningReports(),
       () => fetchNewLessonCatalog(),
-      () => fetchTranslationUsage(),
       () => syncPersonalBookCloud(),
       () => appStore.publishSessionHandoff(true),
       () => syncBookReadingAnalytics(appStore.studentId),
     ]);
     window.dispatchEvent(new Event('mentor-ai:daily-server-maintenance-finished'));
-    if ([2, 3, 4, 6, 7, 8, 9, 14].some((index) => syncResults[index]?.status === 'rejected')
+    if ([2, 3, 4, 6, 7, 8, 9, 13].some((index) => syncResults[index]?.status === 'rejected')
       || (await pendingLearningActivityCount()) > 0
       || (await (await mentorDb).count('reading-transcript-outbox')) > 0
       || (await (await mentorDb).count('vocabulary-practice-items')) > 0
