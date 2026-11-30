@@ -238,6 +238,7 @@
               v-if="isSpokenExercise"
               :key="currentExercise.id"
               class="dialogue-drill"
+              :class="{ 'dialogue-drill--vocabulary': currentExercise.type === 'vocabulary-recall' }"
             >
               <ExerciseBrief
                 :exercise="currentExercise"
