@@ -89,6 +89,23 @@ test('marks uploaded lesson versions as synchronized after success', async () =>
   assert.deepEqual(clearedLibrary.lessons, []);
 });
 
+test('keeps lessons queued when an HTTP 200 response is not an import acknowledgement', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'mentor-ai-lesson-queue-'));
+  const paths = await writeFixture(directory);
+  const result = await synchronizeLessonQueue({
+    ...paths,
+    force: true,
+    fetchImpl: async () => new Response('<!doctype html><html></html>', { status: 200 }),
+  });
+  assert.equal(result.reason, 'failed');
+  assert.equal(result.pendingCount, 1);
+  assert.equal((await readLibraryFixture(paths)).lessons.length, 1);
+});
+
+async function readLibraryFixture(paths) {
+  return JSON.parse(await readFile(paths.libraryPath, 'utf8'));
+}
+
 async function writeFixture(directory) {
   const libraryPath = join(directory, 'lesson-library.json');
   const statePath = join(directory, 'lesson-sync-state.json');

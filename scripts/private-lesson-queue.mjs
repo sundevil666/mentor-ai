@@ -93,6 +93,15 @@ export async function synchronizeLessonQueue(options = {}) {
     });
     const body = await response.text();
     if (!response.ok) throw new Error(`Lesson import failed with HTTP ${response.status}${safeServerMessage(body)}`);
+    let importedCount;
+    try {
+      importedCount = JSON.parse(body)?.data?.importedCount;
+    } catch {
+      // A deployment rewrite can return an HTML page with HTTP 200.
+    }
+    if (importedCount !== pending.length) {
+      throw new Error(`Lesson import returned an invalid acknowledgement for ${pending.length} lesson(s).`);
+    }
 
     state.syncedFingerprints ??= {};
     for (const item of pending) {
