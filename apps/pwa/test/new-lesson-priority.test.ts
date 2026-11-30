@@ -134,9 +134,11 @@ it('shares catalog requests and uses the persisted device catalog until the next
   assert.equal(persisted[0]?.id, 'new');
   await refresh();
   assert.equal(requests, 1);
+  await refresh(true);
+  assert.equal(requests, 2);
   now += 24 * 60 * 60 * 1000;
   await refresh();
-  assert.equal(requests, 2);
+  assert.equal(requests, 3);
 });
 
 it('does not contact the catalog server offline and retries unsuccessful checks', async () => {

@@ -779,7 +779,7 @@ import {
   replaceOfflineSpeechLesson,
 } from 'src/services/offline-library';
 import { fetchCurrentLesson } from 'src/services/api-client';
-import { downloadGeneratedLessonOffline, fetchNewLessonCatalog } from 'src/services/offline-lesson-updates';
+import { downloadGeneratedLessonOffline, fetchFreshLessonCatalog } from 'src/services/offline-lesson-updates';
 import {
   buildGeneratedLessonLinks,
   generatedLessonCategory,
@@ -1708,7 +1708,7 @@ async function refreshNewLessonCatalog() {
   };
   // Render device content before any server request or unrelated dashboard work.
   applyCatalog(cached);
-  void fetchNewLessonCatalog().then((lessons) => {
+  void fetchFreshLessonCatalog().then((lessons) => {
     fetchedLessonCatalog.value = lessons;
     applyCatalog(lessons);
   }).catch(() => { /* Keep the durable device catalog on network failure. */ });

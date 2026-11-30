@@ -79,11 +79,11 @@ export function createLessonCatalogRefresh(dependencies: {
   now: () => number;
 }) {
   let request: Promise<GeneratedLesson[]> | null = null;
-  return function refresh(): Promise<GeneratedLesson[]> {
+  return function refresh(force = false): Promise<GeneratedLesson[]> {
     if (request) return request;
     if (!dependencies.isOnline()) return Promise.resolve([]);
     const lastChecked = dependencies.readLastChecked();
-    if (lastChecked > 0 && dependencies.now() - lastChecked < catalogCheckInterval) return Promise.resolve([]);
+    if (!force && lastChecked > 0 && dependencies.now() - lastChecked < catalogCheckInterval) return Promise.resolve([]);
     request = (async () => {
       const remote = await dependencies.fetchRemote();
       await dependencies.persist(remote);
@@ -119,6 +119,11 @@ export async function fetchNewLessonCatalog(
     readLocal().catch(() => []),
   ]);
   return prioritizeNewLessons(mergeAvailableLessonCatalog(remote, local, null, []));
+}
+
+/** Library pages need newly imported lessons without waiting for the background check interval. */
+export function fetchFreshLessonCatalog() {
+  return fetchNewLessonCatalog(() => refreshRemoteLessonCatalog(true));
 }
 
 export function getRecentOfflineLessonSince(now = Date.now()) {
