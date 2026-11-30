@@ -41,10 +41,10 @@ export function startAppUpdatePolling(onUpdate: (result: AppUpdateCheckResult) =
   }
 
   let lastAutomaticCheckAt = 0;
-  const runUpdateCheck = () => {
+  const runUpdateCheck = (force = false) => {
     if (!navigator.onLine || document.visibilityState !== 'visible') return;
     const now = Date.now();
-    if (lastAutomaticCheckAt && now - lastAutomaticCheckAt < checkIntervalMs) return;
+    if (!force && lastAutomaticCheckAt && now - lastAutomaticCheckAt < checkIntervalMs) return;
     lastAutomaticCheckAt = now;
     void checkForAppUpdate().then((result) => {
       if (result?.notification) {
@@ -61,7 +61,7 @@ export function startAppUpdatePolling(onUpdate: (result: AppUpdateCheckResult) =
 
   const checkWhenActive = () => {
     if (document.visibilityState === 'visible' && navigator.onLine) {
-      runUpdateCheck();
+      runUpdateCheck(true);
     }
   };
 
@@ -102,8 +102,13 @@ export async function checkForAppUpdate(): Promise<AppUpdateCheckResult | null> 
         return { manifest, notification: null };
       }
 
+      try {
+        const registration = await navigator.serviceWorker?.getRegistration();
+        await registration?.update();
+      } catch {
+        // The manifest still announces the update when the worker check fails.
+      }
       notifiedVersions.add(manifest.version);
-      await navigator.serviceWorker?.getRegistration().then((registration) => registration?.update());
 
       return {
         manifest,

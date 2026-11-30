@@ -267,7 +267,7 @@ async function installUpdateInBackground(manifest: AppUpdateCheckResult['manifes
       type: 'positive',
       icon: 'published_with_changes',
       message: 'Mentor AI update is ready',
-      actions: [{ label: 'OK', color: 'white' }],
+      actions: [{ label: 'Update', color: 'white', handler: () => void installUpdate(manifest.version) }],
       timeout: 0,
       position: 'bottom-right',
     });
