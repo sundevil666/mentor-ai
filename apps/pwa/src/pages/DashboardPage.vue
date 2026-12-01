@@ -25,6 +25,7 @@
             @toggle-capacity-override="toggleCapacityOverride"
             @start-lesson="startBalanceLesson"
             @featured-lesson-change="featuredBalanceLessonKey = $event"
+            @tomorrow-focus-change="tomorrowFocusKind = $event"
           />
           <div class="home-panels">
             <HomeMentorAdvice :statistics="appStore.statisticsSnapshots" :student-id="appStore.studentId" />
@@ -854,6 +855,7 @@ const isListeningPlaylistVisible = ref(false);
 const isLessonLibraryVisible = ref(false);
 const rawStartedContent = ref<ReturnType<typeof selectUnfinishedStartedContent>>([]);
 const featuredBalanceLessonKey = ref<string | null>(null);
+const tomorrowFocusKind = ref<string | null>(null);
 const personalBooks = ref<PersonalBook[]>([]);
 const selectedLessonLibrary = ref<TrainingLibraryKey>(resolveDashboardTrainingCategory(route.query.training) ?? 'home');
 const lessonReturnDestination = ref<LessonReturnDestination>('home');
@@ -1251,7 +1253,9 @@ const lessonSupplyRows = computed(() => summarizeLessonSupply(generatedHomeLesso
   templateKey: lesson.templateKey,
   category: lesson.category,
   state: lessonProgressState(lesson.templateKey),
-}))));
+})), tomorrowFocusKind.value === 'grammar' || tomorrowFocusKind.value === 'listening'
+  || tomorrowFocusKind.value === 'speaking' || tomorrowFocusKind.value === 'vocabulary'
+  ? tomorrowFocusKind.value : null));
 const lessonsByTrainingCategory = computed(() => ({
   grammar: generatedHomeLessons.value.filter((lesson) => lesson.category === 'grammar'),
   listening: sortMaterialsNewestFirst(generatedHomeLessons.value.filter((lesson) => lesson.category === 'listening')),

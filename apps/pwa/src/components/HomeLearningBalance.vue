@@ -115,7 +115,7 @@ const props = defineProps<{
   independentPractice: IndependentPractice;
   availableLessons: BalanceLessonChoice[];
 }>();
-const emit = defineEmits<{ 'start-lesson': [templateKey: string]; 'toggle-capacity-override': []; 'featured-lesson-change': [templateKey: string | null] }>();
+const emit = defineEmits<{ 'start-lesson': [templateKey: string]; 'toggle-capacity-override': []; 'featured-lesson-change': [templateKey: string | null]; 'tomorrow-focus-change': [kind: string | null] }>();
 const events = ref<LearningActivityEvent[]>([]);
 const movies = ref<MovieLearningReport[]>([]);
 const now = ref(new Date());
@@ -138,6 +138,15 @@ const featuredLesson = computed(() => daily.value.current
   ? selectBalanceLesson(daily.value.current.kind, props.capacity.level, props.availableLessons)
   : null);
 watch(featuredLesson, (lesson) => emit('featured-lesson-change', lesson?.templateKey ?? null), { immediate: true });
+const tomorrowFocus = computed(() => {
+  if (loading.value) return null;
+  const tomorrow = new Date(now.value);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(0, 0, 0, 0);
+  const activity = summarizeRecentLearningActivity(events.value, new Date(tomorrow.getTime() - 1));
+  return calculateLearningBalance({ activity, estimatedMovieSeconds: movieSeconds(new Date(tomorrow.getTime() - 1)) }).primaryFocus.kind;
+});
+watch(tomorrowFocus, (kind) => emit('tomorrow-focus-change', kind), { immediate: true });
 const priorityQueue = computed(() => balance.value.rows
   .filter(row => row.kind !== 'movies' && row.gapPercent > 0 && (daily.value.completed || row.kind !== daily.value.goals[0]!.kind))
   .slice(0, 4));
