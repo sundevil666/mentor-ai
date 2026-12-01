@@ -892,6 +892,7 @@ let dialogueLocalTranscriber: LocalReadingTranscriber | null = null;
 let dialogueLivePreview: ContinuousSpeechRecognition | null = null;
 let dialogueRecordingTimeout = 0;
 const speechRecognitionCaptured = ref(false);
+const spokenAnswerVariants = ref<string[]>([]);
 const selectedListeningItemId = ref<string | null>(null);
 const activeSpeechRunId = ref(0);
 const learningTransitionName = ref('learning-slide-forward');
@@ -1476,6 +1477,7 @@ async function beginLibraryLesson(lesson: TrainingLibraryLesson, context: Learni
   markOfflineLessonOpened(lesson.templateKey, lesson.mode === 'home' ? 'lessons' : lesson.mode);
   lessonReturnDestination.value = selectedLessonLibrary.value;
   answer.value = '';
+  spokenAnswerVariants.value = [];
   setForwardTransition();
   const outcome = await appStore.startLesson(context);
   if (outcome === 'started') recordLessonStart(lesson.templateKey);
@@ -1852,11 +1854,10 @@ async function submit() {
     answer.value = currentExercise.value?.expectedResponse?.trim() ?? 'completed';
   }
 
-  const submittedAnswer = isSpokenExercise.value && dialogueAnswerStatus.value === 'correct'
-    ? currentExercise.value?.expectedResponse?.trim() ?? answer.value
-    : answer.value;
+  const submittedAnswer = answer.value;
   setForwardTransition();
-  await appStore.submitCurrentExercise(submittedAnswer);
+  await appStore.submitCurrentExercise(submittedAnswer, isSpokenExercise.value ? spokenAnswerVariants.value : []);
+  spokenAnswerVariants.value = [];
 }
 
 function toggleExerciseAnswer() {
@@ -1960,6 +1961,7 @@ async function recordDialogueAnswer() {
 
 function applyDialogueTranscript(transcript: string, recognitionRunId: number) {
   if (recognitionRunId !== dialogueRecognitionRunId || !transcript.trim() || dialogueAnswerStatus.value === 'correct') return;
+  spokenAnswerVariants.value.push(transcript.trim());
   const expected = dialogueExpectedText.value;
   const bestTranscript = chooseBestDialogueTranscript(answer.value, transcript, expected);
   const matchesExpected = currentExercise.value?.type === 'vocabulary-recall'
@@ -2554,6 +2556,7 @@ async function handleLessonBack() {
   }
 
   answer.value = '';
+  spokenAnswerVariants.value = [];
   speechRecognitionCaptured.value = false;
   speechRecognitionError.value = '';
   if (isRecognizingSpeech.value) {

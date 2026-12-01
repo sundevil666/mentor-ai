@@ -26,6 +26,14 @@ describe('dialogue speech recognition', () => {
     assert.equal(isConfidentDialogueAnswer('What time start today?', 'What time do you start work today?'), false);
   });
 
+  it('accepts common contractions and expanded forms in spoken answers', () => {
+    assert.equal(isConfidentDialogueAnswer("I'm a doctor.", 'I am a doctor.'), true);
+    assert.equal(isConfidentDialogueAnswer("I’m a doctor.", 'I am a doctor.'), true);
+    assert.equal(isConfidentDialogueAnswer("She isn't ready.", 'She is not ready.'), true);
+    assert.equal(isConfidentDialogueAnswer("They've finished.", 'They have finished.'), true);
+    assert.equal(isConfidentDialogueAnswer("She's a doctor.", 'She is a doctor.'), true);
+  });
+
   it('treats recognized clock digits as the same spoken number words', () => {
     assert.equal(
       isConfidentDialogueAnswer(

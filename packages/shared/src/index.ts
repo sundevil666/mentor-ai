@@ -512,6 +512,7 @@ export interface SpeechResult {
   speechDetected: boolean;
   expectedText?: string;
   heardText?: string;
+  heardVariants?: string[];
   pronunciationIssues: PronunciationIssue[];
   responseStartDelayMs?: number;
   completedAt: string;

@@ -1,4 +1,5 @@
 import type { Exercise, LocalEvaluationRule } from '@mentor-ai/shared';
+import { normalizeSpokenAnswerWords } from './dialogue-speech.js';
 
 function normalizeAnswer(value: string): string {
   return (value.toLocaleLowerCase('en').match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)?/gu) ?? []).join(' ');
@@ -17,7 +18,10 @@ export function isLessonAnswerReady(exercise: Exercise, answer: string, rules: L
     ...rules.filter((rule) => rule.exerciseId === exercise.id).flatMap((rule) => rule.acceptedResponses),
   ].filter((response): response is string => Boolean(response?.trim()));
   if (!accepted.length) return true;
-  return accepted.some((response) => normalizeAnswer(response) === normalized);
+  if (accepted.some((response) => normalizeAnswer(response) === normalized)) return true;
+  if (!requiresSpokenLessonAnswer(exercise)) return false;
+  const spoken = normalizeSpokenAnswerWords(answer).join(' ');
+  return accepted.some((response) => normalizeSpokenAnswerWords(response).join(' ') === spoken);
 }
 
 export function requiresSpokenLessonAnswer(

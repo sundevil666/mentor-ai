@@ -45,8 +45,14 @@ function normalizeWord(word: string): string[] {
   return [spellingVariants[normalized] ?? normalized];
 }
 
-function words(text: string): string[] {
+export function normalizeSpokenAnswerWords(text: string): string[] {
   const expanded = text.toLocaleLowerCase('en')
+    .replace(/[’‘]/g, "'")
+    .replace(/\bi'm\b/g, 'i am')
+    .replace(/\b(you|we|they)'re\b/g, '$1 are')
+    .replace(/\b(he|she|it|that|there|who|what|where|when|why|how)'s\b/g, '$1 is')
+    .replace(/\blet's\b/g, 'let us')
+    .replace(/\b(he|she|it|that|there|who|what|where|when|why|how)'d(?=\s+\w+ed\b)/g, '$1 had')
     .replace(/\bgonna\b/g, 'going to')
     .replace(/\bwanna\b/g, 'want to')
     .replace(/\b(he|she|it|that|there|who|what|where|when|why|how)'d\b/g, '$1 would')
@@ -56,11 +62,20 @@ function words(text: string): string[] {
     .replace(/\b(i|you|we|they)'ve\b/g, '$1 have')
     .replace(/\b(i|you|he|she|it|we|they)'ll\b/g, '$1 will')
     .replace(/\bcan't\b/g, 'cannot')
+    .replace(/\bcannot\b/g, 'can not')
     .replace(/\bwon't\b/g, 'will not')
+    .replace(/\bshan't\b/g, 'shall not')
+    .replace(/\bain't\b/g, 'am not')
+    .replace(/\b(is|are|was|were|has|have|had|does|do|did|could|would|should|must)n't\b/g, '$1 not')
+    .replace(/\bdon't\b/g, 'do not')
+    .replace(/\bdoesn't\b/g, 'does not')
+    .replace(/\bdidn't\b/g, 'did not')
     .replace(/\b([a-z]+)n't\b/g, '$1 not');
   return (expanded.match(/[a-z]+(?:'[a-z]+)?|\d{1,3}(?:,\d{3})*|\d+/g) ?? [])
     .flatMap(normalizeWord);
 }
+
+const words = normalizeSpokenAnswerWords;
 
 export interface DialogueExpectedSegment {
   text: string;

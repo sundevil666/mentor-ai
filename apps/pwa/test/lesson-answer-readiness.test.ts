@@ -32,6 +32,16 @@ describe('typed lesson answer readiness', () => {
 });
 
 describe('spoken lesson input', () => {
+  it('accepts a contracted spoken answer without changing the model answer', () => {
+    const exercise = {
+      id: 'profession',
+      type: 'dialogue-translation',
+      expectedResponse: 'I am a doctor.',
+    } as Exercise;
+    assert.equal(isLessonAnswerReady(exercise, "I'm a doctor.", []), true);
+    assert.equal(isLessonAnswerReady(exercise, "I'm the doctor.", []), false);
+  });
+
   it('uses the recorder for vocabulary choices and spoken answers', () => {
     assert.equal(requiresSpokenLessonAnswer({ type: 'repeat-speaking' }), true);
     assert.equal(requiresSpokenLessonAnswer({ type: 'dialogue-translation' }), true);

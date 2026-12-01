@@ -51,6 +51,8 @@ Before delivering any lesson-related change, inspect all changed built-in and ge
 
 ## Spoken exercise contract
 
+- When authoring a spoken model answer, accept ordinary English contractions and their expanded forms as the same answer when meaning and grammar are unchanged (for example, `I am a doctor` and `I'm a doctor`). Apply this during live recognition and final evaluation; do not require a separate lesson or accepted-response entry for each spelling. Ambiguous forms such as `'s` and `'d` need context, and a contraction must not hide a changed tense or meaning.
+- Preserve the actual recognized wording for every completed spoken attempt, including retries, in private learning results. Keep the model answer separately; never replace the learner's transcript with it. Treat recognition text as evidence of words recognized, not proof of pronunciation quality. Use the variants when reviewing recurring errors and independent mastery.
 - Instructions to speak, say, repeat aloud, or give a full spoken response must use a microphone-based exercise (`repeat-speaking` or `dialogue-translation`), never a typed answer field. Supply a complete `expectedResponse` and matching `audioText` for recognition and model playback.
 - Written production must explicitly ask the learner to write. If a task requires both writing and speaking, use separate steps.
 - Keep the model answer concealed until the learner requests it; record answer reveals as hints.

@@ -71,7 +71,7 @@ import { findOfflineLesson, markOfflineLessonOpened } from 'src/services/offline
 import { selectRetainedUpdateNotifications } from 'src/services/update-notification-retention';
 import { findResumableLessonSession, resolveRestoredLessonSessions } from 'src/services/lesson-session-restoration';
 import { rewindLessonSession } from 'src/services/lesson-step-navigation';
-import { isLessonAnswerReady } from 'src/services/lesson-answer-readiness';
+import { isLessonAnswerReady, requiresSpokenLessonAnswer } from 'src/services/lesson-answer-readiness';
 import { migrateLegacyLessonContent, refreshImportedLessonSession } from 'src/services/local-lesson-import';
 
 interface LearningSessionState {
@@ -534,7 +534,7 @@ export const useAppStore = defineStore('app', {
       }
     },
 
-    async submitCurrentExercise(response: string) {
+    async submitCurrentExercise(response: string, heardVariants: string[] = []) {
       if (!this.session || this.currentExercise === null) {
         return;
       }
@@ -571,7 +571,7 @@ export const useAppStore = defineStore('app', {
         responseTimeMs: result.responseTimeMs,
       });
 
-      if (exercise.type === 'repeat-speaking' || exercise.type === 'dialogue-translation') {
+      if (requiresSpokenLessonAnswer(exercise)) {
         this.session.speechResults.push(
           createSpeechResult(
             this.studentId,
@@ -581,6 +581,7 @@ export const useAppStore = defineStore('app', {
             submittedAt,
             Math.max(0, Date.parse(submittedAt) - Date.parse(this.session.exerciseStartedAt)),
             response.trim().length > 0,
+            heardVariants,
           ),
         );
         const exerciseStartedAt = Date.parse(this.session.exerciseStartedAt);
@@ -1651,6 +1652,7 @@ function createSpeechResult(
   completedAt: string,
   responseStartDelayMs: number,
   speechDetected: boolean,
+  heardVariants: string[] = [],
 ): SpeechResult {
   const expectedText = exercise.audioText ?? exercise.expectedResponse ?? exercise.prompt.replace(/^Repeat:\s*/i, '');
   const pronunciationIssues = speechDetected ? analyzePronunciationAttempt(expectedText, response, completedAt) : [];
@@ -1664,6 +1666,7 @@ function createSpeechResult(
     speechDetected,
     expectedText,
     heardText: response,
+    heardVariants: heardVariants.map((variant) => variant.trim()).filter(Boolean),
     pronunciationIssues,
     responseStartDelayMs,
     completedAt,
