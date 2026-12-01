@@ -26,6 +26,7 @@
             @featured-lesson-change="featuredBalanceLessonKey = $event"
           />
           <HomeMentorAdvice :statistics="appStore.statisticsSnapshots" :student-id="appStore.studentId" />
+          <HomeLessonSupply :rows="lessonSupplyRows" />
 
           <details v-if="visibleStartedContentItems.length" class="home-work-lists">
             <summary class="home-work-summary">В процессе · {{ visibleStartedContentItems.length }}</summary>
@@ -782,6 +783,8 @@ import { loadAllContentProgress } from 'src/services/content-progress';
 import { selectUnfinishedStartedContent, type StartedContentState } from 'src/services/home-started-content';
 import { listPersonalBooks, type PersonalBook } from 'src/services/personal-book-library';
 import HomeLearningBalance from 'src/components/HomeLearningBalance.vue';
+import HomeLessonSupply from 'src/components/HomeLessonSupply.vue';
+import { summarizeLessonSupply } from 'src/services/lesson-supply';
 import { lessonEffort, recommendLessonCapacity, summarizeIndependentPractice } from 'src/services/lesson-capacity';
 import { mentorDb } from 'src/services/indexed-db';
 import HomeMentorAdvice from 'src/components/HomeMentorAdvice.vue';
@@ -1241,6 +1244,11 @@ const trainingLibraries: Record<DashboardTrainingCategory, {
   },
 };
 const generatedHomeLessons = computed<HomeLesson[]>(() => buildGeneratedLessonLinks(newLessonCatalog.value));
+const lessonSupplyRows = computed(() => summarizeLessonSupply(generatedHomeLessons.value.map((lesson) => ({
+  templateKey: lesson.templateKey,
+  category: lesson.category,
+  state: lessonProgressState(lesson.templateKey),
+}))));
 const lessonsByTrainingCategory = computed(() => ({
   grammar: generatedHomeLessons.value.filter((lesson) => lesson.category === 'grammar'),
   listening: sortMaterialsNewestFirst(generatedHomeLessons.value.filter((lesson) => lesson.category === 'listening')),
