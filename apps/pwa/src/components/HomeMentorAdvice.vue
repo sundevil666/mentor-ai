@@ -165,4 +165,10 @@ watch(() => [props.statistics, props.studentId], refresh);
 .mentor-advice__card--read { cursor: default; opacity: .8; }
 .mentor-advice__card:focus-visible { outline: 2px solid var(--q-primary); outline-offset: 1px; }
 .mentor-advice__empty { font-size: .95rem; line-height: 1.5; padding: 12px; margin: 0; }
+@media (min-width: 1000px) {
+  .mentor-advice { padding: 14px; }
+  .mentor-advice__heading p { margin-bottom: 6px; }
+  .mentor-advice__list { height: clamp(150px, 26vh, 230px); }
+  .mentor-advice__card { padding: 10px; }
+}
 </style>

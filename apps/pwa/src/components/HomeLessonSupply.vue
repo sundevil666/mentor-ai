@@ -45,4 +45,10 @@ async function copyPrompt() {
 .lesson-supply__row span { color: var(--app-muted-strong); font-size: .85rem; }
 .lesson-supply__alert { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--app-border); }
 .lesson-supply__alert p { flex: 1 1 260px; }
+@media (min-width: 1000px) {
+  .lesson-supply { margin-bottom: 0; padding: 14px; }
+  .lesson-supply__grid { margin-top: 10px; gap: 7px; }
+  .lesson-supply__row { padding: 7px 10px; }
+  .lesson-supply__alert { margin-top: 10px; padding-top: 8px; }
+}
 </style>

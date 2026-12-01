@@ -704,6 +704,27 @@ body .q-menu {
   width: 100%;
 }
 
+@media (min-width: 1000px) {
+  .learning-page--home {
+    padding-bottom: 24px;
+  }
+
+  .learning-page--home .learning-shell {
+    max-width: 1180px;
+  }
+
+  .learning-page--home .learning-start {
+    gap: 12px;
+  }
+
+  .home-panels {
+    align-items: start;
+    display: grid;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+
 .settings-shell,
 .statistics-shell {
   display: grid;

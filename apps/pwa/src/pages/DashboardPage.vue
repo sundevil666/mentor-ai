@@ -3,6 +3,7 @@
     class="learning-page"
     :class="[
       `category-theme--${selectedLessonLibrary}`,
+      { 'learning-page--home': !appStore.session && selectedLessonLibrary === 'home' },
       { 'learning-page--lesson': appStore.session && !appStore.isLessonComplete && currentExercise },
       { 'learning-page--dated-library': !appStore.session && hasLessonDates },
     ]"
@@ -25,8 +26,10 @@
             @start-lesson="startBalanceLesson"
             @featured-lesson-change="featuredBalanceLessonKey = $event"
           />
-          <HomeMentorAdvice :statistics="appStore.statisticsSnapshots" :student-id="appStore.studentId" />
-          <HomeLessonSupply :rows="lessonSupplyRows" />
+          <div class="home-panels">
+            <HomeMentorAdvice :statistics="appStore.statisticsSnapshots" :student-id="appStore.studentId" />
+            <HomeLessonSupply :rows="lessonSupplyRows" />
+          </div>
 
           <details v-if="visibleStartedContentItems.length" class="home-work-lists">
             <summary class="home-work-summary">В процессе · {{ visibleStartedContentItems.length }}</summary>

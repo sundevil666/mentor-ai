@@ -173,6 +173,11 @@ onBeforeUnmount(() => {
 </script>
 <style scoped lang="scss">
 .home-balance { display: grid; grid-template-columns: minmax(0, 1fr) 180px; align-items: center; gap: 16px; padding: 20px; margin-bottom: 20px; border: 1px solid var(--app-border); border-radius: 20px; background: var(--app-surface); }
+@media (min-width: 1000px) {
+  .home-balance { gap: 10px 16px; margin-bottom: 0; padding: 14px 18px; }
+  .home-balance__goal { min-height: 78px; }
+  .home-balance__practice { padding-top: 8px; }
+}
 .home-balance--needs-action { border-color: color-mix(in srgb, var(--q-negative) 58%, var(--app-border)); background: color-mix(in srgb, var(--q-negative) 5%, var(--app-surface)); }
 .home-balance a { color: inherit; text-decoration: none; }
 .home-balance__goal { display: grid; grid-template-columns: 48px minmax(0, 1fr) 40px; gap: 12px; align-items: center; min-height: 100px; }
