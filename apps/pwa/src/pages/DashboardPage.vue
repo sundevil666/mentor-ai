@@ -1207,7 +1207,7 @@ async function startBalanceLesson(templateKey: string) {
   if (paused) { await resumePausedLesson(paused.id); return; }
   const remote = appStore.remoteSessionHandoffs.find((session) => (session.lesson.lessonTemplateKey ?? session.lesson.id) === templateKey);
   if (remote) { await continueFromDevice(remote.id); return; }
-  offerLessonChoice(lesson);
+  await startLibraryLesson(lesson);
 }
 function toggleCapacityOverride() {
   capacityOverride.value = !capacityOverride.value;
