@@ -80,7 +80,7 @@
               <div
                 class="training-library__list"
                 :role="hasLessonDates ? 'region' : undefined"
-                :aria-label="hasLessonDates ? 'Started lessons and lessons for selected date' : undefined"
+                :aria-label="hasLessonDates ? 'Lessons for selected date' : undefined"
                 :tabindex="hasLessonDates ? 0 : undefined"
               >
                 <section
@@ -88,13 +88,13 @@
                   :key="section.state"
                   class="training-library__progress-section"
                 >
-                  <h2 v-if="!hasLessonDates || section.state === 'started'" class="training-library__progress-heading">{{ section.label }}</h2>
+                  <h2 v-if="!hasLessonDates" class="training-library__progress-heading">{{ section.label }}</h2>
                   <section
                     v-for="group in section.groups"
                     :key="group.dateKey"
                     class="training-library__date-group"
                   >
-                    <h3 v-if="!hasLessonDates || (section.state === 'started' && group.dateKey !== selectedLessonDate)" class="training-library__date-heading">
+                    <h3 v-if="!hasLessonDates" class="training-library__date-heading">
                       <q-icon name="calendar_today" />
                       <time :datetime="group.dateKey">{{ group.dateLabel }}</time>
                     </h3>
@@ -1323,9 +1323,7 @@ const activeTrainingLessonSections = computed(() => {
   if (!hasLessonDates.value) return sections;
   return sections.map((section) => ({
     ...section,
-    groups: section.state === 'started'
-      ? section.groups
-      : section.groups.filter((group) => group.dateKey === selectedLessonDate.value),
+    groups: section.groups.filter((group) => group.dateKey === selectedLessonDate.value),
   })).filter((section) => section.groups.length > 0);
 });
 function lessonProgressLabel(templateKey: string) {
