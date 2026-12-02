@@ -50,7 +50,7 @@ async function copyPrompt() {
 .lesson-supply__heading { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
 .lesson-supply h2 { margin: 0; font-size: 1.15rem; }
 .lesson-supply p { margin: 4px 0 0; color: var(--app-muted-strong); }
-.lesson-supply__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 9px; margin-top: 14px; }
+.lesson-supply__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 9px; margin-top: 14px; }
 .lesson-supply__row { display: grid; gap: 9px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--q-primary) 5%, var(--app-surface)); }
 .lesson-supply__row--healthy { border: 1px solid color-mix(in srgb, var(--q-positive) 55%, var(--app-border)); background: color-mix(in srgb, var(--q-positive) 10%, var(--app-surface)); }
 .lesson-supply__row--low { border: 1px solid color-mix(in srgb, var(--q-warning) 65%, var(--app-border)); background: color-mix(in srgb, var(--q-warning) 17%, var(--app-surface)); }

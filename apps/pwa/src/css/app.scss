@@ -704,9 +704,33 @@ body .q-menu {
   width: 100%;
 }
 
+/* Keep Home between the header and the fixed navigation dock. */
+.learning-page--home {
+  box-sizing: border-box;
+  height: calc(100dvh - 55px - env(safe-area-inset-top));
+  min-height: 0 !important;
+  overflow: hidden;
+}
+
+.learning-page--home .learning-shell {
+  height: 100%;
+  min-height: 0;
+}
+
+.learning-page--home .learning-start {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  padding: 2px 4px 8px;
+}
+
 @media (min-width: 1000px) {
   .learning-page--home {
-    padding-bottom: 24px;
+    padding-bottom: 110px;
   }
 
   .learning-page--home .learning-shell {
