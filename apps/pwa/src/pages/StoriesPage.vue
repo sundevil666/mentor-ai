@@ -498,10 +498,10 @@
 
           <div class="personal-reader__translation-usage" aria-label="MyMemory translation usage">
             <div class="personal-reader__translation-usage-heading">
-              <span>MyMemory translations today</span>
-              <strong>{{ formatCharacterCount(myMemoryUsage.characters) }} characters on this device</strong>
+              <span>{{ browserReaderTranslationAvailable() ? 'Chrome on-device translation' : 'MyMemory translation' }}</span>
+              <strong>{{ formatCharacterCount(myMemoryUsage.characters) }} fallback characters today</strong>
             </div>
-            <span>Free service allowance: 5,000 characters per day. Shared server usage is not included in this count.</span>
+            <span>{{ browserReaderTranslationAvailable() ? 'Chrome translation is tried first. MyMemory is used if it cannot translate.' : 'Chrome translation is unavailable here; MyMemory is used.' }}</span>
           </div>
 
           <section
@@ -538,7 +538,7 @@
             <div class="personal-reader__lookup-result">
               <div v-if="readerLookupLoading" class="personal-reader__lookup-loading">
                 <q-spinner color="primary" size="24px" />
-                <span>Translating…</span>
+                <span>{{ readerLookupLoadingMessage }}</span>
               </div>
               <ReaderLookupText v-else-if="readerLookup?.translation" class="personal-reader__lookup-translation" :text="readerLookup.translation" :max-font-size="readerFontSize * 0.96" label="Translation" />
               <p v-else-if="readerLookup?.translationError" class="personal-reader__lookup-error">{{ readerLookup.translationError }}</p>
@@ -706,6 +706,7 @@ import { isSherpaReaderExperiment, startSherpaReadingTranscriber, type SherpaRea
 import { calculateReaderPageCount, calculateReaderPaginationGeometry, calculateReaderResumeScrollTop, chooseReaderPersistedWordIndex, chooseReaderSpeechStartAnchor, chooseReaderStopWordIndex, shouldRecordCompletedReaderPage } from 'src/services/reader-pagination';
 import { calculateReaderDragOffset, detectReaderSwipe, isReaderHorizontalDrag, isReaderHorizontalWheel, normalizeReaderWheelDelta, readerTouchDestination, readerWheelDestination, readerWheelTurnQuietMs, isReaderWheelTurnContinuation, shouldCommitReaderWheel, type ReaderSwipePoint } from 'src/services/reader-swipe';
 import { beginReaderLookupInteraction, shouldProcessReadingTranscript } from 'src/services/reader-lookup-interaction';
+import { browserReaderTranslationAvailable, startBrowserReaderTranslation } from 'src/services/browser-reader-translation';
 import { ActiveLearningTimer } from 'src/services/learning-activity';
 import { addReadingStopHistoryEntry, parseReadingStopHistory, type ReadingStopHistoryEntry } from 'src/services/reading-stop-history';
 import { bookReadingForecast, formatReadingDaysRemaining } from 'src/services/book-reading-forecast';
@@ -765,6 +766,7 @@ const selectedReaderWordIndex = ref<number | null>(null);
 const readerMarkerWordIndex = ref<number | null>(null);
 const readerLookup = ref<ReaderTextLookup | null>(null);
 const readerLookupLoading = ref(false);
+const readerLookupLoadingMessage = ref('Translating…');
 const readerPhonetic = ref<string | undefined>();
 const readerPhoneticLoading = ref(false);
 const readerLookupError = ref('');
@@ -1703,6 +1705,9 @@ async function selectReaderText(rawText: string, speakImmediately: boolean, word
   }).catch(showAnalyticsStorageWarning) : Promise.resolve();
   const shouldResumeReadingSpeech = readingSpeechActive.value;
   const requestId = ++readerLookupRequestId;
+  const browserLookupPromise = startBrowserReaderTranslation(text, (percent) => {
+    if (requestId === readerLookupRequestId) readerLookupLoadingMessage.value = `Downloading Chrome translation model… ${percent}%`;
+  });
   try {
     await beginReaderLookupInteraction({
       revealSelection: () => {
@@ -1714,6 +1719,7 @@ async function selectReaderText(rawText: string, speakImmediately: boolean, word
         readerLookupRetryAvailable.value = false;
         readerLookupSignInRequired.value = false;
         readerLookupLoading.value = true;
+        readerLookupLoadingMessage.value = browserReaderTranslationAvailable() ? 'Preparing Chrome translation…' : 'Translating…';
         readerPhoneticLoading.value = !/\s/.test(text);
       },
       suppressListening: shouldResumeReadingSpeech ? () => {
@@ -1725,6 +1731,16 @@ async function selectReaderText(rawText: string, speakImmediately: boolean, word
       } : undefined,
       pronounce: speakImmediately ? () => { void speakReaderText(text, false); } : undefined,
       lookup: async () => {
+        const browserLookup = await browserLookupPromise;
+        if (requestId !== readerLookupRequestId) return;
+        if (browserLookup) {
+          readerLookup.value = browserLookup;
+          readerLookupLoading.value = false;
+          if (!/\s/.test(text)) void loadReaderPhonetic(text, requestId);
+          await interactionRecord;
+          await saveReaderLookup(browserLookup, requestId);
+          return;
+        }
         const cachedLookup = await findReaderVocabularyLookup(appStore.studentId, text).catch(() => null);
         if (requestId !== readerLookupRequestId) return;
         if (cachedLookup) {
@@ -1737,6 +1753,7 @@ async function selectReaderText(rawText: string, speakImmediately: boolean, word
           return;
         }
         if (!/\s/.test(text)) void loadReaderPhonetic(text, requestId);
+        readerLookupLoadingMessage.value = 'Translating with MyMemory…';
         try {
           const lookup = await fetchReaderTextLookup(text);
           if (requestId !== readerLookupRequestId) return;
