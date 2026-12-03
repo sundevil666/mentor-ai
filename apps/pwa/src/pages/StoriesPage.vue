@@ -842,6 +842,7 @@ const showDifficultyReview = ref(false);
 const difficultyReviewBook = ref<PersonalBook | null>(null);
 const audioElement = ref<HTMLAudioElement | null>(null);
 const cachedUrls = ref(new Set<string>());
+const automaticStoryDownloads = new Set<string>();
 const engagementSummaries = ref(new Map<string, ContentEngagementSummary>());
 const completedStoryIds = ref(new Set<string>());
 const currentTime = ref(0);
@@ -2857,10 +2858,26 @@ function setPlaybackRate(rate: number) { playbackRate.value = rate; if (audioEle
 function handlePlay() {
   configurePlaybackAudioSession();
   playing.value = true;
-  if (selectedStory.value) markOfflineLessonOpened(selectedStory.value.id, 'stories');
+  if (selectedStory.value) {
+    markOfflineLessonOpened(selectedStory.value.id, 'stories');
+    void savePlayedStory(selectedStory.value);
+  }
   setMediaSessionPlaybackState('playing');
   listeningActivityTimer.start();
   if (selectedStory.value) void recordEngagement(selectedStory.value.id, 'started');
+}
+async function savePlayedStory(story: LibraryStory) {
+  if (!navigator.onLine || isSaved(story) || automaticStoryDownloads.has(story.id)) return;
+  automaticStoryDownloads.add(story.id);
+  try {
+    await saveStoryOffline(story);
+    registerOfflineStory(story);
+    cachedUrls.value = await getCachedStoryUrls();
+  } catch {
+    // Playback continues streaming; another play can retry the download.
+  } finally {
+    automaticStoryDownloads.delete(story.id);
+  }
 }
 function setStoryRepeat(value: boolean) {
   repeat.value = value;

@@ -130,6 +130,7 @@ const audioElement = ref<HTMLAudioElement | null>(null);
 const selectedAudio = ref<LibraryAudio | null>(null);
 const cachedUrls = ref<Set<string>>(new Set());
 const busyId = ref<string | null>(null);
+const automaticDownloads = new Set<string>();
 const playbackUrl = ref('');
 const playbackIsOffline = ref(false);
 const playbackRate = ref(1);
@@ -230,6 +231,21 @@ async function downloadAudio(item: LibraryAudio) {
   } finally { busyId.value = null; }
 }
 
+async function savePlayedAudio(item: LibraryAudio) {
+  if (!navigator.onLine || cachedUrls.value.has(item.sourceUrl) || automaticDownloads.has(item.id)) return;
+  automaticDownloads.add(item.id);
+  try {
+    await saveAudioOffline(item);
+    registerOfflineAudio(item);
+    cachedUrls.value = new Set([...cachedUrls.value, item.sourceUrl]);
+    if (selectedAudio.value?.id === item.id) playbackIsOffline.value = true;
+  } catch {
+    // Playback continues streaming; another play can retry the download.
+  } finally {
+    automaticDownloads.delete(item.id);
+  }
+}
+
 async function removeAudio(item: LibraryAudio) {
   if (!(await confirmOfflineRemoval(item.title))) return;
   busyId.value = item.id;
@@ -281,7 +297,10 @@ function readProgress(id: string) { const saved = Number(localStorage.getItem(`m
 function handlePlay() {
   configurePlaybackAudioSession();
   isPlaying.value = true;
-  if (selectedAudio.value) markOfflineLessonOpened(selectedAudio.value.id, 'audio');
+  if (selectedAudio.value) {
+    markOfflineLessonOpened(selectedAudio.value.id, 'audio');
+    void savePlayedAudio(selectedAudio.value);
+  }
   setMediaSessionPlaybackState('playing');
   listeningTimer.start();
   if (playbackCycleActive || !selectedAudio.value) return;
