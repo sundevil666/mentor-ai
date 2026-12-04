@@ -2861,7 +2861,11 @@ html.mentor-theme-dark .personal-reader {
 }
 
 .personal-reader__speech-frame--hearing .personal-reader__speech-frame-wave {
-  animation: reader-listening-wave var(--reader-speech-wave-duration, 4.8s) ease-in-out infinite;
+  animation: reader-speech-frame-tremor var(--reader-speech-tremor-duration, 520ms) steps(1, end) infinite;
+}
+
+.personal-reader__speech-frame--hearing .personal-reader__speech-frame-base {
+  animation: reader-speech-frame-tremor var(--reader-speech-tremor-duration, 520ms) steps(1, end) infinite reverse;
 }
 
 @keyframes reader-listening-frame {
@@ -2879,6 +2883,13 @@ html.mentor-theme-dark .personal-reader {
   100% {
     transform: scale(.992);
   }
+}
+
+@keyframes reader-speech-frame-tremor {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  20% { transform: translate(calc(var(--reader-speech-tremor) * 5px), calc(var(--reader-speech-tremor) * -4px)) scale(1.002); }
+  45% { transform: translate(calc(var(--reader-speech-tremor) * -6px), calc(var(--reader-speech-tremor) * 3px)) scale(1.006); }
+  70% { transform: translate(calc(var(--reader-speech-tremor) * 4px), calc(var(--reader-speech-tremor) * 5px)) scale(.998); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3560,6 +3571,10 @@ body.body--dark .personal-reader__book-heading h1 {
   transform: scale(calc(.78 + var(--reader-speech-level) * .4));
 }
 
+.personal-reader__speech-orb--hearing::before {
+  animation: reader-speech-button-tremor var(--reader-speech-tremor-duration, 520ms) steps(1, end) infinite;
+}
+
 .personal-reader__speech-orb--active::after {
   animation: reader-speech-orbit var(--reader-speech-orbit-duration, 2.4s) linear infinite;
   border: 3px dashed #23fff2;
@@ -3581,10 +3596,18 @@ body.body--dark .personal-reader__book-heading h1 {
 }
 
 .personal-reader__speech-orb--hearing {
+  animation: reader-speech-button-tremor var(--reader-speech-tremor-duration, 520ms) steps(1, end) infinite;
   box-shadow:
     0 0 14px calc(5px + var(--reader-speech-level) * 6px) rgba(255, 67, 181, .65),
     0 0 calc(32px + var(--reader-speech-level) * 36px) 12px rgba(255, 66, 182, .6),
     0 0 calc(56px + var(--reader-speech-flow) * 32px) 22px rgba(25, 246, 238, .48);
+}
+
+@keyframes reader-speech-button-tremor {
+  0%, 100% { translate: 0 0; }
+  20% { translate: calc(var(--reader-speech-tremor) * 4px) calc(var(--reader-speech-tremor) * -2px); }
+  45% { translate: calc(var(--reader-speech-tremor) * -4px) calc(var(--reader-speech-tremor) * 3px); }
+  70% { translate: calc(var(--reader-speech-tremor) * 2px) calc(var(--reader-speech-tremor) * 4px); }
 }
 
 @keyframes reader-speech-orbit {
@@ -3593,6 +3616,8 @@ body.body--dark .personal-reader__book-heading h1 {
 
 @media (prefers-reduced-motion: reduce) {
   .personal-reader__speech-orb--active::after { animation: none; }
+  .personal-reader__speech-orb--hearing::before { animation: none; }
+  .personal-reader__speech-orb--hearing { animation: none; }
   .personal-reader__speech-orb--active { transform: none; }
 }
 

@@ -439,7 +439,7 @@
                 :aria-label="readingSpeechActionLabel"
                 :aria-pressed="readingSpeechActive"
                 :disabled="readingSpeechTransitioning"
-                :style="{ '--reader-speech-level': String(readingSpeechLevel), '--reader-speech-flow': String(readingSpeechFlow), '--reader-speech-orbit-duration': `${2.4 - readingSpeechFlow * 1.1}s` }"
+                :style="{ '--reader-speech-level': String(readingSpeechLevel), '--reader-speech-flow': String(readingSpeechFlow), '--reader-speech-tremor': String(readingSpeechLevel * readingSpeechFlow), '--reader-speech-tremor-duration': `${520 - readingSpeechFlow * 300}ms`, '--reader-speech-orbit-duration': `${2.4 - readingSpeechFlow * 1.1}s` }"
                 type="button"
                 @click="toggleReadingSpeech"
               >
@@ -1098,6 +1098,8 @@ const readerSpeechFrameStyle = computed(() => {
     '--reader-speech-reactivity': String(0.55 + energyRatio * 0.35 + readingSpeechFlow.value * 0.1),
     '--reader-speech-level': String(readingSpeechLevel.value),
     '--reader-speech-flow': String(readingSpeechFlow.value),
+    '--reader-speech-tremor': String(readingSpeechLevel.value * readingSpeechFlow.value),
+    '--reader-speech-tremor-duration': `${520 - readingSpeechFlow.value * 300}ms`,
   };
 });
 const readingSpeechActionLabel = computed(() => {
