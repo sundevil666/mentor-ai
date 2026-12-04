@@ -3548,23 +3548,59 @@ body.body--dark .personal-reader__book-heading h1 {
 }
 
 .personal-reader__speech-orb--active {
-  background: color-mix(in srgb, var(--q-positive) 24%, var(--app-surface));
-  border-color: var(--q-positive);
-  color: var(--q-positive);
+  background: radial-gradient(circle, #fff5a8 0%, #ff55b8 35%, #873cff 72%, #10e9ed 100%);
+  border-color: #fff3a0;
+  color: #fff;
   box-shadow:
-    0 0 0 6px color-mix(in srgb, var(--q-positive) 18%, transparent),
-    0 0 26px color-mix(in srgb, var(--q-positive) 52%, transparent);
+    0 0 0 5px rgba(255, 67, 181, .45),
+    0 0 24px #ff42b6,
+    0 0 48px rgba(25, 235, 239, .7);
+  filter: saturate(calc(1.2 + var(--reader-speech-level) * 1.1));
+  transform: scale(calc(1 + var(--reader-speech-level) * .17 + var(--reader-speech-flow) * .05));
+  transition: transform 55ms linear, filter 90ms linear, box-shadow 90ms linear;
+}
+
+.personal-reader__speech-orb--active::before {
+  border: 3px solid #fff9a0;
+  box-shadow: 0 0 12px #fff, inset 0 0 12px #ff42b6;
+  opacity: calc(.5 + var(--reader-speech-level) * .5);
+  transform: scale(calc(.78 + var(--reader-speech-level) * .4));
 }
 
 .personal-reader__speech-orb--active::after {
-  animation-duration: 2.8s;
-  border-color: color-mix(in srgb, var(--q-positive) 64%, transparent);
+  animation: reader-speech-orbit var(--reader-speech-orbit-duration, 2.4s) linear infinite;
+  border: 3px dashed #23fff2;
+  opacity: calc(.55 + var(--reader-speech-flow) * .4);
+}
+
+.personal-reader__speech-orb--active > span {
+  background: #fff;
+  box-shadow: 0 0 7px #fff, 0 0 13px #18ffea;
+  height: calc(5px + var(--reader-speech-level) * (18px + var(--speech-bar) * 3px) + var(--reader-speech-flow) * 5px);
+  opacity: calc(.65 + var(--reader-speech-level) * .35);
+  transition: height 55ms linear, opacity 55ms linear;
+}
+
+.personal-reader__speech-orb--active .q-icon {
+  background: #321065;
+  color: #fff;
+  box-shadow: 0 0 12px #fff, 0 0 20px #ff42b6;
 }
 
 .personal-reader__speech-orb--hearing {
   box-shadow:
-    0 0 0 8px color-mix(in srgb, var(--q-positive) 22%, transparent),
-    0 0 34px color-mix(in srgb, var(--q-positive) 72%, transparent);
+    0 0 0 calc(5px + var(--reader-speech-level) * 7px) rgba(255, 67, 181, .42),
+    0 0 calc(28px + var(--reader-speech-level) * 36px) #ff42b6,
+    0 0 calc(48px + var(--reader-speech-flow) * 32px) #19f6ee;
+}
+
+@keyframes reader-speech-orbit {
+  to { rotate: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .personal-reader__speech-orb--active::after { animation: none; }
+  .personal-reader__speech-orb--active { transform: none; }
 }
 
 .personal-reader__speech-orb--error {

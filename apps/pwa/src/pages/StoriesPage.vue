@@ -439,7 +439,7 @@
                 :aria-label="readingSpeechActionLabel"
                 :aria-pressed="readingSpeechActive"
                 :disabled="readingSpeechTransitioning"
-                :style="{ '--reader-speech-level': String(Math.max(0.08, readingSpeechLevel)) }"
+                :style="{ '--reader-speech-level': String(readingSpeechLevel), '--reader-speech-flow': String(readingSpeechFlow), '--reader-speech-orbit-duration': `${2.4 - readingSpeechFlow * 1.1}s` }"
                 type="button"
                 @click="toggleReadingSpeech"
               >
@@ -785,6 +785,7 @@ type RenderedReaderToken = { text: string; isWord: boolean; wordIndex?: number }
 const readingSpeechStatus = ref<ReadingSpeechStatus>('idle');
 const readingSpeechTransitioning = ref(false);
 const readingSpeechLevel = ref(0);
+const readingSpeechFlow = ref(0);
 const readingSpeechWordsPerMinute = ref(0);
 const readingSpeechMessage = ref('Tap the microphone to request access and start listening.');
 const readingSpeechPermissionBlocked = ref(false);
@@ -807,6 +808,7 @@ let readingSpeechMeterTimer: ReturnType<typeof setInterval> | null = null;
 let readingSpeechSessionId = 0;
 let readingSpeechSherpaProcessedWordCount = 0;
 let readingSpeechLastSignalState = false;
+let readingSpeechLastMeterAt = 0;
 let readingSpeechPaceWordCount = 0;
 let readingSpeechPaceSampleAt = 0;
 let readingSpeechSuppressedForLookup = false;
@@ -2080,6 +2082,18 @@ async function startReadingSpeech() {
           readingSpeechTransitioning.value = false;
         },
       });
+      // Browser speech recognition owns its capture. A second stream is only
+      // used for the visual meter where the device permits simultaneous input.
+      if (navigator.mediaDevices?.getUserMedia) {
+        void navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then((stream) => {
+          if (sessionId !== readingSpeechSessionId) {
+            stream.getTracks().forEach((track) => track.stop());
+            return;
+          }
+          readingSpeechStream = stream;
+          void startReadingSpeechMeter(stream, sessionId);
+        }).catch(() => undefined);
+      }
     } catch (error) {
       if (sessionId !== readingSpeechSessionId) return;
       stopReadingSpeech('error');
@@ -2320,23 +2334,30 @@ async function startReadingSpeechMeter(stream: MediaStream, sessionId: number) {
   }
   const analyser = context.createAnalyser();
   analyser.fftSize = 256;
-  analyser.smoothingTimeConstant = 0.76;
+  analyser.smoothingTimeConstant = 0.58;
   context.createMediaStreamSource(stream).connect(analyser);
   const samples = new Uint8Array(analyser.frequencyBinCount);
   const update = () => {
     if (sessionId !== readingSpeechSessionId || readingSpeechAudioContext !== context || readingSpeechSuppressedForLookup) return;
     analyser.getByteFrequencyData(samples);
     const average = samples.reduce((sum, value) => sum + value, 0) / Math.max(1, samples.length);
-    const sampledLevel = Math.min(1, average / 72);
+    const sampledLevel = Math.min(1, average / 58);
     const hasSignal = sampledLevel >= 0.035;
-    if (!readerDragging.value && (hasSignal !== readingSpeechLastSignalState || Math.abs(sampledLevel - readingSpeechLevel.value) >= 0.15)) {
-      readingSpeechLevel.value = sampledLevel;
+    const now = performance.now();
+    const elapsed = Math.min(100, now - (readingSpeechLastMeterAt || now));
+    readingSpeechLastMeterAt = now;
+    if (!readerDragging.value) {
+      const response = sampledLevel > readingSpeechLevel.value ? 0.55 : 0.22;
+      readingSpeechLevel.value += (sampledLevel - readingSpeechLevel.value) * response;
+      readingSpeechFlow.value = Math.max(0, Math.min(1,
+        readingSpeechFlow.value + (hasSignal ? elapsed / 1800 : -elapsed / 650),
+      ));
     }
     if (hasSignal !== readingSpeechLastSignalState) {
       readingSpeechLastSignalState = hasSignal;
     }
   };
-  readingSpeechMeterTimer = setInterval(update, 250);
+  readingSpeechMeterTimer = setInterval(update, 50);
 }
 function stopReadingSpeech(status: ReadingSpeechStatus) {
   const flushSherpaFinal = status === 'paused' && Boolean(sherpaReadingTranscriber);
@@ -2356,6 +2377,8 @@ function stopReadingSpeech(status: ReadingSpeechStatus) {
   void readingSpeechAudioContext?.close();
   readingSpeechAudioContext = null;
   readingSpeechLevel.value = 0;
+  readingSpeechFlow.value = 0;
+  readingSpeechLastMeterAt = 0;
   readingSpeechWordsPerMinute.value = 0;
   readingSpeechLastSignalState = false;
   readingSpeechStatus.value = status;
