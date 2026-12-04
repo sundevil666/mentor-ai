@@ -2821,38 +2821,41 @@ html.mentor-theme-dark .personal-reader {
   left: 0;
   pointer-events: none;
   position: absolute;
-  right: min(var(--reader-sidebar-width, 280px), 42vw);
+  right: 0;
   top: 0;
-  transition: opacity 700ms ease;
+  transition: opacity 90ms linear;
   opacity: var(--reader-speech-reactivity, .78);
   z-index: 50;
 }
 
 .personal-reader__speech-frame-base,
 .personal-reader__speech-frame-wave {
-  inset: 0;
+  inset: -8px;
   pointer-events: none;
   position: absolute;
 }
 
 .personal-reader__speech-frame-base {
   background:
-    linear-gradient(to bottom, rgba(72, 184, 178, .36), rgba(105, 197, 194, .09) 42%, transparent 100%) top / 100% 22px no-repeat,
-    linear-gradient(to top, rgba(72, 184, 178, .36), rgba(105, 197, 194, .09) 42%, transparent 100%) bottom / 100% 22px no-repeat,
-    linear-gradient(to right, rgba(72, 184, 178, .36), rgba(105, 197, 194, .09) 42%, transparent 100%) left / 22px 100% no-repeat,
-    linear-gradient(to left, rgba(72, 184, 178, .36), rgba(105, 197, 194, .09) 42%, transparent 100%) right / 22px 100% no-repeat;
+    linear-gradient(to bottom, #ff4aba, #883cff 30%, transparent 100%) top / 100% 42px no-repeat,
+    linear-gradient(to top, #24f7ef, #8b3aff 30%, transparent 100%) bottom / 100% 42px no-repeat,
+    linear-gradient(to right, #ff4aba, #ffed98 28%, transparent 100%) left / 42px 100% no-repeat,
+    linear-gradient(to left, #22f7ee, #a23eff 28%, transparent 100%) right / 42px 100% no-repeat;
   animation: reader-listening-frame var(--reader-speech-frame-duration, 8s) linear infinite;
+  filter: blur(9px) saturate(1.5);
+  opacity: calc(.5 + var(--reader-speech-level) * .32 + var(--reader-speech-flow) * .18);
   will-change: opacity;
 }
 
 .personal-reader__speech-frame-wave {
   background:
-    linear-gradient(to bottom, rgba(102, 175, 202, .24), transparent 100%) top / 100% 15px no-repeat,
-    linear-gradient(to top, rgba(102, 175, 202, .24), transparent 100%) bottom / 100% 15px no-repeat,
-    linear-gradient(to right, rgba(102, 175, 202, .24), transparent 100%) left / 15px 100% no-repeat,
-    linear-gradient(to left, rgba(102, 175, 202, .24), transparent 100%) right / 15px 100% no-repeat;
-  opacity: .36;
-  transition: opacity 900ms ease;
+    linear-gradient(to bottom, #fff5a8, #ff57b8 24%, transparent 100%) top / 100% 23px no-repeat,
+    linear-gradient(to top, #fff5a8, #24f7ef 24%, transparent 100%) bottom / 100% 23px no-repeat,
+    linear-gradient(to right, #fff5a8, #ff57b8 24%, transparent 100%) left / 23px 100% no-repeat,
+    linear-gradient(to left, #fff5a8, #24f7ef 24%, transparent 100%) right / 23px 100% no-repeat;
+  filter: blur(5px);
+  opacity: calc(.15 + var(--reader-speech-level) * .42 + var(--reader-speech-flow) * .28);
+  transition: opacity 90ms linear;
   transform-origin: center;
   will-change: opacity, transform;
 }
@@ -2862,28 +2865,18 @@ html.mentor-theme-dark .personal-reader {
 }
 
 @keyframes reader-listening-frame {
-  0% {
-    opacity: .46;
-  }
-  50% {
-    opacity: .76;
-  }
-  100% {
-    opacity: .46;
-  }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.012); }
 }
 
 @keyframes reader-listening-wave {
   0% {
-    opacity: .24;
     transform: scale(.992);
   }
   50% {
-    opacity: .62;
     transform: scale(1.003);
   }
   100% {
-    opacity: .24;
     transform: scale(.992);
   }
 }
@@ -3549,12 +3542,12 @@ body.body--dark .personal-reader__book-heading h1 {
 
 .personal-reader__speech-orb--active {
   background: radial-gradient(circle, #fff5a8 0%, #ff55b8 35%, #873cff 72%, #10e9ed 100%);
-  border-color: #fff3a0;
+  border-color: #ffe8ad;
   color: #fff;
   box-shadow:
-    0 0 0 5px rgba(255, 67, 181, .45),
-    0 0 24px #ff42b6,
-    0 0 48px rgba(25, 235, 239, .7);
+    0 0 12px 4px rgba(255, 67, 181, .55),
+    0 0 32px 10px rgba(255, 66, 182, .5),
+    0 0 58px 18px rgba(25, 235, 239, .35);
   filter: saturate(calc(1.2 + var(--reader-speech-level) * 1.1));
   transform: scale(calc(1 + var(--reader-speech-level) * .17 + var(--reader-speech-flow) * .05));
   transition: transform 55ms linear, filter 90ms linear, box-shadow 90ms linear;
@@ -3589,9 +3582,9 @@ body.body--dark .personal-reader__book-heading h1 {
 
 .personal-reader__speech-orb--hearing {
   box-shadow:
-    0 0 0 calc(5px + var(--reader-speech-level) * 7px) rgba(255, 67, 181, .42),
-    0 0 calc(28px + var(--reader-speech-level) * 36px) #ff42b6,
-    0 0 calc(48px + var(--reader-speech-flow) * 32px) #19f6ee;
+    0 0 14px calc(5px + var(--reader-speech-level) * 6px) rgba(255, 67, 181, .65),
+    0 0 calc(32px + var(--reader-speech-level) * 36px) 12px rgba(255, 66, 182, .6),
+    0 0 calc(56px + var(--reader-speech-flow) * 32px) 22px rgba(25, 246, 238, .48);
 }
 
 @keyframes reader-speech-orbit {
@@ -4745,10 +4738,6 @@ body.body--dark .personal-reader__lookup-error {
 
   .personal-reader--focus .personal-reader__content {
     padding: 0;
-  }
-
-  .personal-reader__speech-frame {
-    right: min(var(--reader-sidebar-mobile-width, 208px), 58vw);
   }
 
   .personal-reader--focus .personal-reader__paper {

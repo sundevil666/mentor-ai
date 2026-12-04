@@ -1095,7 +1095,9 @@ const readerSpeechFrameStyle = computed(() => {
   return {
     '--reader-speech-frame-duration': `${10 - paceRatio * 3}s`,
     '--reader-speech-wave-duration': `${7.2 - paceRatio * 2.2}s`,
-    '--reader-speech-reactivity': String(0.58 + paceRatio * 0.16 + energyRatio * 0.06),
+    '--reader-speech-reactivity': String(0.55 + energyRatio * 0.35 + readingSpeechFlow.value * 0.1),
+    '--reader-speech-level': String(readingSpeechLevel.value),
+    '--reader-speech-flow': String(readingSpeechFlow.value),
   };
 });
 const readingSpeechActionLabel = computed(() => {
