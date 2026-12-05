@@ -29,6 +29,7 @@
     "src/services/navigation-category.ts",
     "src/services/personal-book-library.ts",
     "src/services/reading-speech-tracker.ts",
+    "src/services/reader-voice-meter.ts",
     "src/services/reader-pagination.ts",
     "src/services/reading-stop-history.ts",
     "src/services/reader-swipe.ts",

@@ -439,7 +439,7 @@
                 :aria-label="readingSpeechActionLabel"
                 :aria-pressed="readingSpeechActive"
                 :disabled="readingSpeechTransitioning"
-                :style="{ '--reader-speech-level': String(readingSpeechLevel), '--reader-speech-flow': String(readingSpeechFlow), '--reader-speech-tremor': String(readingSpeechLevel * readingSpeechFlow), '--reader-speech-tremor-duration': `${520 - readingSpeechFlow * 300}ms`, '--reader-speech-orbit-duration': `${2.4 - readingSpeechFlow * 1.1}s` }"
+                :style="{ '--reader-speech-level': String(readingSpeechLevel), '--reader-speech-flow': String(readingSpeechFlow), '--reader-speech-tremor': String(readingSpeechLevel * readingSpeechFlow) }"
                 type="button"
                 @click="toggleReadingSpeech"
               >
@@ -707,6 +707,7 @@ import { calculateReaderPageCount, calculateReaderPaginationGeometry, calculateR
 import { calculateReaderDragOffset, detectReaderSwipe, isReaderHorizontalDrag, isReaderHorizontalWheel, normalizeReaderWheelDelta, readerTouchDestination, readerWheelDestination, readerWheelTurnQuietMs, isReaderWheelTurnContinuation, shouldCommitReaderWheel, type ReaderSwipePoint } from 'src/services/reader-swipe';
 import { beginReaderLookupInteraction, shouldProcessReadingTranscript } from 'src/services/reader-lookup-interaction';
 import { browserReaderTranslationAvailable, startBrowserReaderTranslation } from 'src/services/browser-reader-translation';
+import { createReaderVoiceMeter, sampleReaderVoice } from 'src/services/reader-voice-meter';
 import { ActiveLearningTimer } from 'src/services/learning-activity';
 import { addReadingStopHistoryEntry, parseReadingStopHistory, type ReadingStopHistoryEntry } from 'src/services/reading-stop-history';
 import { bookReadingForecast, formatReadingDaysRemaining } from 'src/services/book-reading-forecast';
@@ -786,6 +787,7 @@ const readingSpeechStatus = ref<ReadingSpeechStatus>('idle');
 const readingSpeechTransitioning = ref(false);
 const readingSpeechLevel = ref(0);
 const readingSpeechFlow = ref(0);
+const readingSpeechHearing = ref(false);
 const readingSpeechWordsPerMinute = ref(0);
 const readingSpeechMessage = ref('Tap the microphone to request access and start listening.');
 const readingSpeechPermissionBlocked = ref(false);
@@ -807,10 +809,8 @@ let readingSpeechAudioContext: AudioContext | null = null;
 let readingSpeechMeterTimer: ReturnType<typeof setInterval> | null = null;
 let readingSpeechSessionId = 0;
 let readingSpeechSherpaProcessedWordCount = 0;
-let readingSpeechLastSignalState = false;
 let readingSpeechLastMeterAt = 0;
-let readingSpeechNoiseFloor = 0.008;
-let readingSpeechVoiceFrames = 0;
+let readingSpeechMeter = createReaderVoiceMeter();
 let readingSpeechMeterStartedAt = 0;
 let readingSpeechPaceWordCount = 0;
 let readingSpeechPaceSampleAt = 0;
@@ -1088,21 +1088,15 @@ const currentReaderHighlightWordIndex = computed(() => {
   return [...activeReaderWordIndexes.value].at(-1) ?? -1;
 });
 const readingSpeechActive = computed(() => readingSpeechStatus.value === 'listening' || readingSpeechStatus.value === 'noise' || readingSpeechStatus.value === 'requesting');
-const readingSpeechHasSignal = computed(() => readingSpeechLevel.value >= 0.035);
+const readingSpeechHasSignal = computed(() => readingSpeechHearing.value);
 const readerSpeechFrameStyle = computed(() => {
   const energy = readingSpeechActive.value ? Math.max(0.04, readingSpeechLevel.value) : 0;
   const energyRatio = Math.max(0, Math.min(1, energy / 0.2));
-  const paceRatio = readingSpeechHasSignal.value
-    ? Math.max(0, Math.min(1, (readingSpeechWordsPerMinute.value - 45) / 55))
-    : 0;
   return {
-    '--reader-speech-frame-duration': `${10 - paceRatio * 3}s`,
-    '--reader-speech-wave-duration': `${7.2 - paceRatio * 2.2}s`,
     '--reader-speech-reactivity': String(0.55 + energyRatio * 0.35 + readingSpeechFlow.value * 0.1),
     '--reader-speech-level': String(readingSpeechLevel.value),
     '--reader-speech-flow': String(readingSpeechFlow.value),
     '--reader-speech-tremor': String(readingSpeechLevel.value * readingSpeechFlow.value),
-    '--reader-speech-tremor-duration': `${520 - readingSpeechFlow.value * 300}ms`,
   };
 });
 const readingSpeechActionLabel = computed(() => {
@@ -1735,6 +1729,9 @@ async function selectReaderText(rawText: string, speakImmediately: boolean, word
         readingSpeechSuppressedForLookup = true;
         sherpaReadingTranscriber?.suspend();
         readingSpeechLevel.value = 0;
+        readingSpeechFlow.value = 0;
+        readingSpeechHearing.value = false;
+        readingSpeechMeter = createReaderVoiceMeter();
         resetSherpaReadingFragment();
         readingSpeechMessage.value = 'Translation has priority. Listening will continue automatically.';
       } : undefined,
@@ -2364,28 +2361,18 @@ async function startReadingSpeechMeter(stream: MediaStream, sessionId: number) {
       speechBins += 1;
     }
     const voiceBandLevel = speechEnergy / Math.max(1, speechBins);
-    const calibrating = performance.now() - readingSpeechMeterStartedAt < 400;
-    const voiceCandidate = !calibrating && !readingSpeechSuppressedForLookup
-      && rms > Math.max(0.014, readingSpeechNoiseFloor * 2.4)
-      && voiceBandLevel > 18;
-    if (calibrating || !voiceCandidate) {
-      readingSpeechNoiseFloor += (rms - readingSpeechNoiseFloor) * (calibrating ? 0.3 : 0.04);
-    }
-    readingSpeechVoiceFrames = voiceCandidate ? Math.min(5, readingSpeechVoiceFrames + 1) : 0;
-    const hasSignal = readingSpeechVoiceFrames >= 2;
-    const sampledLevel = hasSignal ? Math.min(1, (rms - readingSpeechNoiseFloor) / 0.045) : 0;
     const now = performance.now();
     const elapsed = Math.min(100, now - (readingSpeechLastMeterAt || now));
     readingSpeechLastMeterAt = now;
+    const sample = sampleReaderVoice(
+      readingSpeechMeter, rms, voiceBandLevel, elapsed,
+      now - readingSpeechMeterStartedAt < 400, readingSpeechSuppressedForLookup,
+    );
+    readingSpeechMeter = sample.state;
     if (!readerDragging.value) {
-      const response = sampledLevel > readingSpeechLevel.value ? 0.55 : 0.22;
-      readingSpeechLevel.value += (sampledLevel - readingSpeechLevel.value) * response;
-      readingSpeechFlow.value = Math.max(0, Math.min(1,
-        readingSpeechFlow.value + (hasSignal ? elapsed / 1800 : -elapsed / 650),
-      ));
-    }
-    if (hasSignal !== readingSpeechLastSignalState) {
-      readingSpeechLastSignalState = hasSignal;
+      readingSpeechLevel.value = sample.state.level;
+      readingSpeechFlow.value = sample.state.flow;
+      readingSpeechHearing.value = sample.hearing;
     }
   };
   readingSpeechMeterTimer = setInterval(update, 50);
@@ -2409,12 +2396,11 @@ function stopReadingSpeech(status: ReadingSpeechStatus) {
   readingSpeechAudioContext = null;
   readingSpeechLevel.value = 0;
   readingSpeechFlow.value = 0;
+  readingSpeechHearing.value = false;
   readingSpeechLastMeterAt = 0;
-  readingSpeechNoiseFloor = 0.008;
-  readingSpeechVoiceFrames = 0;
+  readingSpeechMeter = createReaderVoiceMeter();
   readingSpeechMeterStartedAt = 0;
   readingSpeechWordsPerMinute.value = 0;
-  readingSpeechLastSignalState = false;
   readingSpeechStatus.value = status;
   configurePlaybackAudioSession();
 }
