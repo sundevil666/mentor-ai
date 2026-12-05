@@ -2841,7 +2841,6 @@ html.mentor-theme-dark .personal-reader {
     linear-gradient(to top, #24f7ef, #8b3aff 30%, transparent 100%) bottom / 100% 42px no-repeat,
     linear-gradient(to right, #ff4aba, #ffed98 28%, transparent 100%) left / 42px 100% no-repeat,
     linear-gradient(to left, #22f7ee, #a23eff 28%, transparent 100%) right / 42px 100% no-repeat;
-  animation: reader-listening-frame var(--reader-speech-frame-duration, 8s) linear infinite;
   filter: blur(9px) saturate(1.5);
   opacity: calc(.5 + var(--reader-speech-level) * .32 + var(--reader-speech-flow) * .18);
   will-change: opacity;
@@ -3576,9 +3575,13 @@ body.body--dark .personal-reader__book-heading h1 {
 }
 
 .personal-reader__speech-orb--active::after {
-  animation: reader-speech-orbit var(--reader-speech-orbit-duration, 2.4s) linear infinite;
+  animation: none;
   border: 3px dashed #23fff2;
   opacity: calc(.55 + var(--reader-speech-flow) * .4);
+}
+
+.personal-reader__speech-orb--hearing::after {
+  animation: reader-speech-orbit var(--reader-speech-orbit-duration, 2.4s) linear infinite;
 }
 
 .personal-reader__speech-orb--active > span {

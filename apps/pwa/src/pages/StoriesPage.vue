@@ -809,6 +809,9 @@ let readingSpeechSessionId = 0;
 let readingSpeechSherpaProcessedWordCount = 0;
 let readingSpeechLastSignalState = false;
 let readingSpeechLastMeterAt = 0;
+let readingSpeechNoiseFloor = 0.008;
+let readingSpeechVoiceFrames = 0;
+let readingSpeechMeterStartedAt = 0;
 let readingSpeechPaceWordCount = 0;
 let readingSpeechPaceSampleAt = 0;
 let readingSpeechSuppressedForLookup = false;
@@ -2089,7 +2092,7 @@ async function startReadingSpeech() {
       // Browser speech recognition owns its capture. A second stream is only
       // used for the visual meter where the device permits simultaneous input.
       if (navigator.mediaDevices?.getUserMedia) {
-        void navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then((stream) => {
+        void navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false }).then((stream) => {
           if (sessionId !== readingSpeechSessionId) {
             stream.getTracks().forEach((track) => track.stop());
             return;
@@ -2121,7 +2124,7 @@ async function startReadingSpeech() {
   readingSpeechMessage.value = 'Use the device prompt to allow microphone access.';
   try {
     configureCaptureAudioSession();
-    const acquiredStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    const acquiredStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
     if (sessionId !== readingSpeechSessionId || !readingMode.value) {
       acquiredStream.getTracks().forEach((track) => track.stop());
       return;
@@ -2337,16 +2340,40 @@ async function startReadingSpeechMeter(stream: MediaStream, sessionId: number) {
     return;
   }
   const analyser = context.createAnalyser();
-  analyser.fftSize = 256;
-  analyser.smoothingTimeConstant = 0.58;
+  analyser.fftSize = 1024;
+  analyser.smoothingTimeConstant = 0.35;
   context.createMediaStreamSource(stream).connect(analyser);
-  const samples = new Uint8Array(analyser.frequencyBinCount);
+  const samples = new Uint8Array(analyser.fftSize);
+  const frequencies = new Uint8Array(analyser.frequencyBinCount);
+  const hzPerBin = context.sampleRate / analyser.fftSize;
+  readingSpeechMeterStartedAt = performance.now();
   const update = () => {
-    if (sessionId !== readingSpeechSessionId || readingSpeechAudioContext !== context || readingSpeechSuppressedForLookup) return;
-    analyser.getByteFrequencyData(samples);
-    const average = samples.reduce((sum, value) => sum + value, 0) / Math.max(1, samples.length);
-    const sampledLevel = Math.min(1, average / 58);
-    const hasSignal = sampledLevel >= 0.035;
+    if (sessionId !== readingSpeechSessionId || readingSpeechAudioContext !== context) return;
+    analyser.getByteTimeDomainData(samples);
+    analyser.getByteFrequencyData(frequencies);
+    let squaredSum = 0;
+    for (const sample of samples) {
+      const amplitude = (sample - 128) / 128;
+      squaredSum += amplitude * amplitude;
+    }
+    const rms = Math.sqrt(squaredSum / samples.length);
+    let speechEnergy = 0;
+    let speechBins = 0;
+    for (let bin = Math.ceil(120 / hzPerBin); bin < Math.min(frequencies.length, 3500 / hzPerBin); bin += 1) {
+      speechEnergy += frequencies[bin] ?? 0;
+      speechBins += 1;
+    }
+    const voiceBandLevel = speechEnergy / Math.max(1, speechBins);
+    const calibrating = performance.now() - readingSpeechMeterStartedAt < 400;
+    const voiceCandidate = !calibrating && !readingSpeechSuppressedForLookup
+      && rms > Math.max(0.014, readingSpeechNoiseFloor * 2.4)
+      && voiceBandLevel > 18;
+    if (calibrating || !voiceCandidate) {
+      readingSpeechNoiseFloor += (rms - readingSpeechNoiseFloor) * (calibrating ? 0.3 : 0.04);
+    }
+    readingSpeechVoiceFrames = voiceCandidate ? Math.min(5, readingSpeechVoiceFrames + 1) : 0;
+    const hasSignal = readingSpeechVoiceFrames >= 2;
+    const sampledLevel = hasSignal ? Math.min(1, (rms - readingSpeechNoiseFloor) / 0.045) : 0;
     const now = performance.now();
     const elapsed = Math.min(100, now - (readingSpeechLastMeterAt || now));
     readingSpeechLastMeterAt = now;
@@ -2383,6 +2410,9 @@ function stopReadingSpeech(status: ReadingSpeechStatus) {
   readingSpeechLevel.value = 0;
   readingSpeechFlow.value = 0;
   readingSpeechLastMeterAt = 0;
+  readingSpeechNoiseFloor = 0.008;
+  readingSpeechVoiceFrames = 0;
+  readingSpeechMeterStartedAt = 0;
   readingSpeechWordsPerMinute.value = 0;
   readingSpeechLastSignalState = false;
   readingSpeechStatus.value = status;
