@@ -1498,7 +1498,7 @@ function goToBookPage(pageIndex: number | null, smooth = true) {
   if (destinationPageIndex !== currentBookPageIndex.value) {
     saveReadingPageSpeech();
     const resumePageIndex = getReaderWordPageIndex(resumeWordIndex.value);
-    if (shouldRecordCompletedReaderPage({
+    if ((readingSpeechStatus.value === 'listening' || readingSpeechStatus.value === 'noise') && shouldRecordCompletedReaderPage({
       currentPageIndex: currentBookPageIndex.value,
       destinationPageIndex,
       resumePageIndex,
