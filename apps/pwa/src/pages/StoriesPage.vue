@@ -761,14 +761,17 @@ const readerStopSaving = ref(false);
 const readerStopHistory = ref<ReadingStopHistoryEntry[]>([]);
 let readingDayTimer: ReturnType<typeof setTimeout> | null = null;
 const selectedReaderText = ref('');
-const readerLookupPoint = ref({ x: 0, y: 0 });
+const readerLookupPoint = ref({ x: 0, top: 0, bottom: 0 });
 const readerLookupPosition = computed(() => {
   const width = Math.min(340, window.innerWidth - 24);
-  const height = Math.min(480, window.innerHeight * 0.7);
-  const below = readerLookupPoint.value.y + height + 24 <= window.innerHeight;
+  const gap = 12;
+  const spaceAbove = Math.max(0, readerLookupPoint.value.top - gap);
+  const spaceBelow = Math.max(0, window.innerHeight - readerLookupPoint.value.bottom - gap);
+  const below = spaceBelow >= spaceAbove;
   return {
     left: `${Math.min(Math.max(readerLookupPoint.value.x, width / 2 + 12), window.innerWidth - width / 2 - 12)}px`,
-    ...(below ? { top: `${readerLookupPoint.value.y + 14}px` } : { bottom: `${window.innerHeight - readerLookupPoint.value.y + 14}px` }),
+    maxHeight: `${Math.min(480, below ? spaceBelow : spaceAbove)}px`,
+    ...(below ? { top: `${readerLookupPoint.value.bottom + gap}px` } : { bottom: `${window.innerHeight - readerLookupPoint.value.top + gap}px` }),
   };
 });
 const selectedReaderWordIndex = ref<number | null>(null);
@@ -1554,7 +1557,7 @@ function handleReaderTextTap(event: MouseEvent) {
   const word = targetWord;
   if (word) {
     const rect = target?.getBoundingClientRect();
-    readerLookupPoint.value = { x: rect ? rect.left + rect.width / 2 : event.clientX, y: rect ? rect.bottom : event.clientY };
+    readerLookupPoint.value = { x: rect ? rect.left + rect.width / 2 : event.clientX, top: rect ? rect.top : event.clientY, bottom: rect ? rect.bottom : event.clientY };
     void selectReaderText(word, true, Number.isInteger(targetWordIndex) ? targetWordIndex : null);
   } else {
     clearReaderLookup();
@@ -1683,7 +1686,7 @@ function queueReaderSelectionLookup() {
     const text = selection && isReaderSelection(selection) ? normalizeReaderSelection(selection.toString()) : '';
     if (text) {
       const rect = selection?.getRangeAt(0).getBoundingClientRect();
-      if (rect) readerLookupPoint.value = { x: rect.left + rect.width / 2, y: rect.bottom };
+      if (rect) readerLookupPoint.value = { x: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom };
       void selectReaderText(text, false, null);
     }
   }, 450);
