@@ -1138,6 +1138,7 @@ onMounted(async () => {
   window.addEventListener('mentor-ai:daily-server-maintenance-finished', refreshBookCalibration);
   window.addEventListener('mentor-ai:google-sign-in-complete', retryReaderTranslationAfterSignIn);
   document.addEventListener('keydown', handleReaderKeydown);
+  document.addEventListener('click', handleReaderOutsideClick);
   document.addEventListener('selectionchange', handleReaderSelectionChange);
   const requestedStoryId = isAudioLibrary.value
     ? new URLSearchParams(window.location.search).get('story')
@@ -1161,6 +1162,7 @@ onUnmounted(() => {
   stopReaderPagination();
   clearMediaSession();
   document.removeEventListener('visibilitychange', handleVisibilityChange);
+  document.removeEventListener('click', handleReaderOutsideClick);
   window.removeEventListener('mentor-ai:offline-library-changed', refreshCachedStories);
   window.removeEventListener('online', handleBookSyncWakeup);
   window.removeEventListener('mentor-ai:book-reading-analytics-changed', scheduleBookAnalyticsRefresh);
@@ -1556,6 +1558,14 @@ function handleReaderTextTap(event: MouseEvent) {
   } else {
     clearReaderLookup();
   }
+}
+function handleReaderOutsideClick(event: MouseEvent) {
+  if (!readingMode.value || !selectedReaderText.value) return;
+  const target = event.target;
+  if (!(target instanceof Node)) return;
+  if (readerPaper.value?.contains(target)) return;
+  if (target instanceof Element && target.closest('.personal-reader__lookup-popover')) return;
+  clearReaderLookup();
 }
 function handleReaderTouchStart(event: TouchEvent) {
   cancelReaderScrollAnimation();
