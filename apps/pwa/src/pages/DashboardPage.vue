@@ -28,25 +28,26 @@
             @tomorrow-focus-change="tomorrowFocusKind = $event"
           />
           <div class="home-panels">
-            <HomeMentorAdvice :statistics="appStore.statisticsSnapshots" :student-id="appStore.studentId" />
+            <div class="home-panels__left">
+              <HomeMentorAdvice :statistics="appStore.statisticsSnapshots" :student-id="appStore.studentId" />
+              <details v-if="visibleStartedContentItems.length" class="home-work-lists">
+                <summary class="home-work-summary">В процессе · {{ visibleStartedContentItems.length }}</summary>
+                <div class="home-work-list">
+                  <article v-for="item in visibleStartedContentItems" :key="item.id" class="priority-link priority-link--resume home-work-card home-work-card--started">
+                    <button type="button" class="priority-link__main" @click="openStartedContent(item)">
+                      <q-icon :name="item.icon" size="26px" />
+                      <span>
+                        <small>{{ item.label }} · {{ item.progress }}%</small>
+                        <strong>{{ item.title }}</strong>
+                      </span>
+                      <q-icon name="arrow_forward" size="24px" />
+                    </button>
+                  </article>
+                </div>
+              </details>
+            </div>
             <HomeLessonSupply :rows="lessonSupplyRows" />
           </div>
-
-          <details v-if="visibleStartedContentItems.length" class="home-work-lists">
-            <summary class="home-work-summary">В процессе · {{ visibleStartedContentItems.length }}</summary>
-            <div class="home-work-list">
-              <article v-for="item in visibleStartedContentItems" :key="item.id" class="priority-link priority-link--resume home-work-card home-work-card--started">
-                <button type="button" class="priority-link__main" @click="openStartedContent(item)">
-                  <q-icon :name="item.icon" size="26px" />
-                  <span>
-                    <small>{{ item.label }} · {{ item.progress }}%</small>
-                    <strong>{{ item.title }}</strong>
-                  </span>
-                  <q-icon name="arrow_forward" size="24px" />
-                </button>
-              </article>
-            </div>
-          </details>
 
           </template>
 
