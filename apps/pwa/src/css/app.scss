@@ -5515,3 +5515,16 @@ body .app-page-container .q-page::after { opacity: .12; animation: none; }
 }
 .personal-books__fit-evidence summary { cursor: pointer; color: var(--category-accent); }
 .personal-books__fit-evidence ul { padding-left: 20px; }
+
+.personal-reader__lookup-popover {
+  position: fixed;
+  z-index: 3010;
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(480px, 70vh);
+  overflow: auto;
+  transform: translateX(-50%);
+}
+.personal-reader__lookup-popover .personal-reader__lookup {
+  background: var(--app-surface);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .22);
+}

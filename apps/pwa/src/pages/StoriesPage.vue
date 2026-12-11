@@ -365,6 +365,67 @@
           <span class="personal-reader__end-spacer" aria-hidden="true" />
         </div>
 
+        <div v-if="readingMode && selectedReaderText" class="personal-reader__lookup-popover" :style="readerLookupPosition">
+          <section
+            class="personal-reader__lookup"
+            :class="{ 'personal-reader__lookup--empty': !selectedReaderText && !readerLookupLoading && !readerLookupError }"
+            aria-live="polite"
+            aria-label="Selected text helper"
+          >
+            <div v-if="selectedReaderText" class="personal-reader__lookup-heading">
+              <strong>{{ readerLookupKind === 'word' ? 'Word' : 'Phrase' }}</strong>
+              <div>
+                <q-btn
+                  v-if="selectedReaderWordIndex !== null"
+                  :aria-label="selectedReaderWordIndex === readerMarkerWordIndex ? 'Remove reading marker' : 'Mark this reading place'"
+                  :color="selectedReaderWordIndex === readerMarkerWordIndex ? 'positive' : 'primary'"
+                  :icon="selectedReaderWordIndex === readerMarkerWordIndex ? 'bookmark' : 'bookmark_add'"
+                  round
+                  size="sm"
+                  :outline="selectedReaderWordIndex !== readerMarkerWordIndex"
+                  @click="toggleReaderMarker"
+                />
+                <q-btn aria-label="Play selected text" color="primary" icon="volume_up" round size="sm" unelevated @click="speakReaderText(selectedReaderText)" />
+              </div>
+            </div>
+            <ReaderLookupText v-if="selectedReaderText" class="personal-reader__lookup-text" :text="selectedReaderText" :max-font-size="readerFontSize * 1.08" label="Selected text" />
+            <div v-if="readerPhonetic" class="personal-reader__lookup-phonetic">
+              <span>Transcription</span>
+              <strong>{{ readerPhonetic }}</strong>
+            </div>
+            <div v-else-if="readerPhoneticLoading && readerLookupKind === 'word'" class="personal-reader__lookup-loading personal-reader__lookup-loading--phonetic">
+              <q-spinner color="primary" size="16px" />
+              <span>Loading transcription…</span>
+            </div>
+            <div class="personal-reader__lookup-result">
+              <div v-if="readerLookupLoading" class="personal-reader__lookup-loading">
+                <q-spinner color="primary" size="24px" />
+                <span>{{ readerLookupLoadingMessage }}</span>
+              </div>
+              <ReaderLookupText v-else-if="readerLookup?.translation" class="personal-reader__lookup-translation" :text="readerLookup.translation" :max-font-size="readerFontSize * 0.96" label="Translation" />
+              <p v-else-if="readerLookup?.translationError" class="personal-reader__lookup-error">{{ readerLookup.translationError }}</p>
+              <div v-else-if="readerLookupError" class="personal-reader__lookup-error">
+                <p>{{ readerLookupError }}</p>
+                <q-btn v-if="readerLookupSignInRequired" color="primary" icon="login" label="Sign in with Google" no-caps @click="requestReaderGoogleSignIn" />
+                <q-btn v-else-if="readerLookupRetryAvailable" color="primary" icon="refresh" label="Try again" no-caps outline @click="retryReaderTranslation" />
+              </div>
+              <p v-else class="personal-reader__lookup-hint">Tap a word, or press and hold to select a phrase.</p>
+            </div>
+            <div v-if="selectedReaderText && readerWordContext(selectedReaderText).warning" class="personal-reader__lookup-register">
+              <strong>{{ readerWordContext(selectedReaderText).warning?.label }}</strong>
+              <span>{{ readerWordContext(selectedReaderText).warning?.closerTranslation }}</span>
+            </div>
+            <a
+              v-if="selectedReaderText"
+              class="personal-reader__lookup-context-link"
+              :href="readerWordContext(selectedReaderText).reversoUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >Другие значения и примеры в Reverso Context ↗</a>
+          </section>
+
+        </div>
+
         <div
           v-if="readingMode && readingSpeechActive"
           class="personal-reader__speech-frame"
@@ -496,71 +557,6 @@
             </div>
           </section>
 
-          <div class="personal-reader__translation-usage" aria-label="MyMemory translation usage">
-            <div class="personal-reader__translation-usage-heading">
-              <span>{{ browserReaderTranslationAvailable() ? 'Chrome on-device translation' : 'MyMemory translation' }}</span>
-              <strong>{{ formatCharacterCount(myMemoryUsage.characters) }} fallback characters today</strong>
-            </div>
-            <span>{{ browserReaderTranslationAvailable() ? 'Chrome translation is tried first. MyMemory is used if it cannot translate.' : 'Chrome translation is unavailable here; MyMemory is used.' }}</span>
-          </div>
-
-          <section
-            class="personal-reader__lookup"
-            :class="{ 'personal-reader__lookup--empty': !selectedReaderText && !readerLookupLoading && !readerLookupError }"
-            aria-live="polite"
-            aria-label="Selected text helper"
-          >
-            <div v-if="selectedReaderText" class="personal-reader__lookup-heading">
-              <strong>{{ readerLookupKind === 'word' ? 'Word' : 'Phrase' }}</strong>
-              <div>
-                <q-btn
-                  v-if="selectedReaderWordIndex !== null"
-                  :aria-label="selectedReaderWordIndex === readerMarkerWordIndex ? 'Remove reading marker' : 'Mark this reading place'"
-                  :color="selectedReaderWordIndex === readerMarkerWordIndex ? 'positive' : 'primary'"
-                  :icon="selectedReaderWordIndex === readerMarkerWordIndex ? 'bookmark' : 'bookmark_add'"
-                  round
-                  size="sm"
-                  :outline="selectedReaderWordIndex !== readerMarkerWordIndex"
-                  @click="toggleReaderMarker"
-                />
-                <q-btn aria-label="Play selected text" color="primary" icon="volume_up" round size="sm" unelevated @click="speakReaderText(selectedReaderText)" />
-              </div>
-            </div>
-            <ReaderLookupText v-if="selectedReaderText" class="personal-reader__lookup-text" :text="selectedReaderText" :max-font-size="readerFontSize * 1.08" label="Selected text" />
-            <div v-if="readerPhonetic" class="personal-reader__lookup-phonetic">
-              <span>Transcription</span>
-              <strong>{{ readerPhonetic }}</strong>
-            </div>
-            <div v-else-if="readerPhoneticLoading && readerLookupKind === 'word'" class="personal-reader__lookup-loading personal-reader__lookup-loading--phonetic">
-              <q-spinner color="primary" size="16px" />
-              <span>Loading transcription…</span>
-            </div>
-            <div class="personal-reader__lookup-result">
-              <div v-if="readerLookupLoading" class="personal-reader__lookup-loading">
-                <q-spinner color="primary" size="24px" />
-                <span>{{ readerLookupLoadingMessage }}</span>
-              </div>
-              <ReaderLookupText v-else-if="readerLookup?.translation" class="personal-reader__lookup-translation" :text="readerLookup.translation" :max-font-size="readerFontSize * 0.96" label="Translation" />
-              <p v-else-if="readerLookup?.translationError" class="personal-reader__lookup-error">{{ readerLookup.translationError }}</p>
-              <div v-else-if="readerLookupError" class="personal-reader__lookup-error">
-                <p>{{ readerLookupError }}</p>
-                <q-btn v-if="readerLookupSignInRequired" color="primary" icon="login" label="Sign in with Google" no-caps @click="requestReaderGoogleSignIn" />
-                <q-btn v-else-if="readerLookupRetryAvailable" color="primary" icon="refresh" label="Try again" no-caps outline @click="retryReaderTranslation" />
-              </div>
-              <p v-else class="personal-reader__lookup-hint">Tap a word, or press and hold to select a phrase.</p>
-            </div>
-            <div v-if="selectedReaderText && readerWordContext(selectedReaderText).warning" class="personal-reader__lookup-register">
-              <strong>{{ readerWordContext(selectedReaderText).warning?.label }}</strong>
-              <span>{{ readerWordContext(selectedReaderText).warning?.closerTranslation }}</span>
-            </div>
-            <a
-              v-if="selectedReaderText"
-              class="personal-reader__lookup-context-link"
-              :href="readerWordContext(selectedReaderText).reversoUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-            >Другие значения и примеры в Reverso Context ↗</a>
-          </section>
 
           <div class="personal-reader__sidebar-navigation">
             <q-select
@@ -763,6 +759,11 @@ const readerStopSaving = ref(false);
 const readerStopHistory = ref<ReadingStopHistoryEntry[]>([]);
 let readingDayTimer: ReturnType<typeof setTimeout> | null = null;
 const selectedReaderText = ref('');
+const readerLookupPoint = ref({ x: 0, y: 0 });
+const readerLookupPosition = computed(() => ({
+  left: `${Math.min(Math.max(readerLookupPoint.value.x, Math.min(172, window.innerWidth / 2)), window.innerWidth - Math.min(172, window.innerWidth / 2))}px`,
+  top: `${Math.min(readerLookupPoint.value.y + 12, window.innerHeight - Math.min(480, window.innerHeight * 0.7) - 12)}px`,
+}));
 const selectedReaderWordIndex = ref<number | null>(null);
 const readerMarkerWordIndex = ref<number | null>(null);
 const readerLookup = ref<ReaderTextLookup | null>(null);
@@ -1542,7 +1543,10 @@ function handleReaderTextTap(event: MouseEvent) {
   const targetWord = target?.dataset.readerWord;
   const targetWordIndex = Number(target?.dataset.readerWordIndex);
   const word = targetWord ?? getWordAtPoint(event.clientX, event.clientY);
-  if (word) void selectReaderText(word, true, Number.isInteger(targetWordIndex) ? targetWordIndex : null);
+  if (word) {
+    readerLookupPoint.value = { x: event.clientX, y: event.clientY };
+    void selectReaderText(word, true, Number.isInteger(targetWordIndex) ? targetWordIndex : null);
+  }
 }
 function handleReaderTouchStart(event: TouchEvent) {
   cancelReaderScrollAnimation();
@@ -1657,7 +1661,11 @@ function queueReaderSelectionLookup() {
   readerSelectionTimer = window.setTimeout(() => {
     const selection = window.getSelection();
     const text = selection && isReaderSelection(selection) ? normalizeReaderSelection(selection.toString()) : '';
-    if (text) void selectReaderText(text, false, null);
+    if (text) {
+      const rect = selection?.getRangeAt(0).getBoundingClientRect();
+      if (rect) readerLookupPoint.value = { x: rect.left + rect.width / 2, y: rect.bottom };
+      void selectReaderText(text, false, null);
+    }
   }, 450);
 }
 function isReaderSelection(selection: Selection) {
