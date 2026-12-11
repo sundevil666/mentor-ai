@@ -514,7 +514,9 @@
                   class="personal-reader__stop-here"
                   color="primary"
                   icon="bookmark_added"
-                  label="Stopped here"
+                  label="Save"
+                  aria-label="Save reading place here"
+                  title="Save reading place here"
                   no-caps
                   :loading="readerStopSaving"
                   @click="saveReaderStopHere"

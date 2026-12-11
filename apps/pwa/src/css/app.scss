@@ -3250,7 +3250,7 @@ body.body--dark .personal-reader__paper {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) 12px;
 }
 
@@ -3405,7 +3405,7 @@ body.body--dark .personal-reader__book-heading h1 {
 .personal-reader__reading-actions {
   align-items: center;
   display: flex;
-  gap: 12px;
+  gap: 6px;
   justify-content: center;
   width: 100%;
 }
@@ -3413,12 +3413,14 @@ body.body--dark .personal-reader__book-heading h1 {
 .personal-reader__stop-group {
   border-radius: var(--app-radius-md);
   flex: 0 1 auto;
-  max-width: calc(100% - 82px);
+  min-width: 0;
+  max-width: calc(100% - 76px);
 }
 
 .personal-reader__stop-here {
   min-height: 46px;
-  padding-inline: 14px;
+  min-width: 0;
+  padding-inline: 6px;
 }
 
 .personal-reader__stop-here .q-btn__content {
