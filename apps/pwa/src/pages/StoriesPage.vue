@@ -766,7 +766,7 @@ const selectedReaderText = ref('');
 const readerLookupPoint = ref({ x: 0, top: 0, bottom: 0 });
 const readerLookupPosition = computed(() => {
   const width = Math.min(340, window.innerWidth - 24);
-  const gap = 12;
+  const gap = 32;
   const spaceAbove = Math.max(0, readerLookupPoint.value.top - gap);
   const spaceBelow = Math.max(0, window.innerHeight - readerLookupPoint.value.bottom - gap);
   const below = spaceBelow >= spaceAbove;
@@ -1558,7 +1558,9 @@ function handleReaderTextTap(event: MouseEvent) {
   const targetWordIndex = Number(target?.dataset.readerWordIndex);
   const word = targetWord;
   if (word) {
-    const rect = target?.getBoundingClientRect();
+    const range = document.createRange();
+    if (target) range.selectNodeContents(target);
+    const rect = target ? range.getBoundingClientRect() : null;
     readerLookupPoint.value = { x: rect ? rect.left + rect.width / 2 : event.clientX, top: rect ? rect.top : event.clientY, bottom: rect ? rect.bottom : event.clientY };
     void selectReaderText(word, true, Number.isInteger(targetWordIndex) ? targetWordIndex : null);
   } else {
