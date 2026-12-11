@@ -147,7 +147,23 @@ export const privateLessonRepository = {
       );
     }
 
+    const stored = await this.findStoredIds(lessons.map((lesson) => lesson.id));
+    if (stored.length !== new Set(lessons.map((lesson) => lesson.id)).size) {
+      throw new Error('Private lesson import could not be verified in the database.');
+    }
+
     return { importedCount: lessons.length };
+  },
+
+  async findStoredIds(ids: string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const pool = getPostgresPool();
+    if (!pool) throw new Error('DATABASE_URL is required to verify private lessons.');
+    const result = await pool.query<{ id: string }>(
+      'SELECT id FROM private_lessons WHERE is_active = true AND id = ANY($1::text[]) ORDER BY id',
+      [ids],
+    );
+    return result.rows.map((row) => row.id);
   },
 };
 

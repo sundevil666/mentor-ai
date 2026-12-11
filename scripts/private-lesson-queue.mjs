@@ -103,6 +103,17 @@ export async function synchronizeLessonQueue(options = {}) {
       throw new Error(`Lesson import returned an invalid acknowledgement for ${pending.length} lesson(s).`);
     }
 
+    const verifyResponse = await fetchImpl(apiUrl.replace(/\/import$/, '/verify'), {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ ids: pending.map((item) => item.lesson.id) }),
+    });
+    if (!verifyResponse.ok) throw new Error(`Lesson database verification failed with HTTP ${verifyResponse.status}`);
+    const verifiedIds = (await verifyResponse.json())?.data?.ids;
+    if (!Array.isArray(verifiedIds) || pending.some((item) => !verifiedIds.includes(item.lesson.id))) {
+      throw new Error('Lesson database verification did not find every imported lesson.');
+    }
+
     state.syncedFingerprints ??= {};
     for (const item of pending) {
       state.syncedFingerprints[item.lesson.id] = item.fingerprint;
