@@ -76,8 +76,9 @@ test('marks uploaded lesson versions as synchronized after success', async () =>
     force: true,
     now: () => new Date('2026-09-12T12:00:00.000Z'),
     fetchImpl: async (url, init) => {
-      if (url.endsWith('/verify')) return new Response(JSON.stringify({ data: { ids: [lesson.id] } }), { status: 200 });
-      uploaded = JSON.parse(init.body);
+      const requestBody = JSON.parse(init.body);
+      if (requestBody.action === 'verify') return new Response(JSON.stringify({ data: { ids: [lesson.id] } }), { status: 200 });
+      uploaded = requestBody;
       return new Response('{"data":{"importedCount":1}}', { status: 200 });
     },
   });
@@ -96,8 +97,8 @@ test('keeps an acknowledged import pending when database verification misses it'
   const result = await synchronizeLessonQueue({
     ...paths,
     force: true,
-    fetchImpl: async (url) => new Response(
-      JSON.stringify(url.endsWith('/verify') ? { data: { ids: [] } } : { data: { importedCount: 1 } }),
+    fetchImpl: async (_url, init) => new Response(
+      JSON.stringify(JSON.parse(init.body).action === 'verify' ? { data: { ids: [] } } : { data: { importedCount: 1 } }),
       { status: 200 },
     ),
   });

@@ -103,10 +103,10 @@ export async function synchronizeLessonQueue(options = {}) {
       throw new Error(`Lesson import returned an invalid acknowledgement for ${pending.length} lesson(s).`);
     }
 
-    const verifyResponse = await fetchImpl(apiUrl.replace(/\/import$/, '/verify'), {
+    const verifyResponse = await fetchImpl(apiUrl, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ ids: pending.map((item) => item.lesson.id) }),
+      body: JSON.stringify({ action: 'verify', ids: pending.map((item) => item.lesson.id) }),
     });
     if (!verifyResponse.ok) throw new Error(`Lesson database verification failed with HTTP ${verifyResponse.status}`);
     const verifiedIds = (await verifyResponse.json())?.data?.ids;
