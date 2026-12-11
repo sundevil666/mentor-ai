@@ -374,6 +374,7 @@
           >
             <div v-if="selectedReaderText" class="personal-reader__lookup-heading">
               <strong>{{ readerLookupKind === 'word' ? 'Word' : 'Phrase' }}</strong>
+              <q-btn aria-label="Close translation" icon="close" flat round size="sm" @click="clearReaderLookup" />
               <div>
                 <q-btn
                   v-if="selectedReaderWordIndex !== null"
@@ -760,10 +761,15 @@ const readerStopHistory = ref<ReadingStopHistoryEntry[]>([]);
 let readingDayTimer: ReturnType<typeof setTimeout> | null = null;
 const selectedReaderText = ref('');
 const readerLookupPoint = ref({ x: 0, y: 0 });
-const readerLookupPosition = computed(() => ({
-  left: `${Math.min(Math.max(readerLookupPoint.value.x, Math.min(172, window.innerWidth / 2)), window.innerWidth - Math.min(172, window.innerWidth / 2))}px`,
-  top: `${Math.min(readerLookupPoint.value.y + 12, window.innerHeight - Math.min(480, window.innerHeight * 0.7) - 12)}px`,
-}));
+const readerLookupPosition = computed(() => {
+  const width = Math.min(340, window.innerWidth - 24);
+  const height = Math.min(480, window.innerHeight * 0.7);
+  const below = readerLookupPoint.value.y + height + 24 <= window.innerHeight;
+  return {
+    left: `${Math.min(Math.max(readerLookupPoint.value.x, width / 2 + 12), window.innerWidth - width / 2 - 12)}px`,
+    ...(below ? { top: `${readerLookupPoint.value.y + 14}px` } : { bottom: `${window.innerHeight - readerLookupPoint.value.y + 14}px` }),
+  };
+});
 const selectedReaderWordIndex = ref<number | null>(null);
 const readerMarkerWordIndex = ref<number | null>(null);
 const readerLookup = ref<ReaderTextLookup | null>(null);
@@ -1542,10 +1548,13 @@ function handleReaderTextTap(event: MouseEvent) {
   const target = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('[data-reader-word]') : null;
   const targetWord = target?.dataset.readerWord;
   const targetWordIndex = Number(target?.dataset.readerWordIndex);
-  const word = targetWord ?? getWordAtPoint(event.clientX, event.clientY);
+  const word = targetWord;
   if (word) {
-    readerLookupPoint.value = { x: event.clientX, y: event.clientY };
+    const rect = target?.getBoundingClientRect();
+    readerLookupPoint.value = { x: rect ? rect.left + rect.width / 2 : event.clientX, y: rect ? rect.bottom : event.clientY };
     void selectReaderText(word, true, Number.isInteger(targetWordIndex) ? targetWordIndex : null);
+  } else {
+    clearReaderLookup();
   }
 }
 function handleReaderTouchStart(event: TouchEvent) {
