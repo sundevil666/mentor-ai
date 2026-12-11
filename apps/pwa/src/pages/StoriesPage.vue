@@ -1019,7 +1019,7 @@ function formatCompactBookDate(value: Date, today: Date) {
 }
 const readerSidebarScalePercent = computed(() => 100 + readerSidebarScale.value * 10);
 const readerSidebarStyle = computed(() => ({
-  '--reader-sidebar-width': `${280 + readerSidebarScale.value * 30}px`,
+  '--reader-sidebar-width': `${210 + readerSidebarScale.value * 25}px`,
   '--reader-sidebar-mobile-width': `${208 + readerSidebarScale.value * 16}px`,
   '--reader-sidebar-font-size': `${16 + readerSidebarScale.value * 1.5}px`,
 }));
