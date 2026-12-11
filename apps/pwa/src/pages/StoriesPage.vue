@@ -443,6 +443,7 @@
             <q-btn aria-label="Reading settings" icon="more_vert" outline round>
               <q-menu anchor="bottom right" self="top right">
                 <div class="personal-reader__settings-menu">
+                  <div class="personal-reader__settings-book-title">{{ selectedBook.title }} · {{ selectedBook.author }}</div>
                   <div class="personal-reader__font-controls" aria-label="Text size">
                     <span>Text {{ readerFontSize }} px</span>
                     <div>
@@ -484,7 +485,7 @@
             </q-btn>
           </div>
 
-          <header class="personal-reader__book-heading">
+          <header class="personal-reader__book-heading" :title="`${selectedBook.title} · ${selectedBook.author}`">
             <h1>{{ selectedBook.title }}</h1>
             <p>{{ selectedBook.author }}</p>
           </header>
