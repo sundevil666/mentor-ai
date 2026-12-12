@@ -330,7 +330,8 @@
           <span class="personal-reader__end-spacer" aria-hidden="true" />
         </div>
 
-        <div v-if="readingMode && selectedReaderText" class="personal-reader__lookup-popover" :style="readerLookupPosition">
+        <div v-if="readingMode && selectedReaderText" class="personal-reader__lookup-popover" :class="{ 'personal-reader__lookup-popover--docked': readerLookupDocked }" :style="readerLookupDocked ? undefined : readerLookupPosition">
+          <Teleport to="#reader-lookup-sidebar" :disabled="!readerLookupDocked">
           <section
             class="personal-reader__lookup"
             :class="{ 'personal-reader__lookup--empty': !selectedReaderText && !readerLookupLoading && !readerLookupError }"
@@ -339,6 +340,7 @@
           >
             <div v-if="selectedReaderText" class="personal-reader__lookup-heading">
               <strong>{{ readerLookupKind === 'word' ? 'Word' : 'Phrase' }}</strong>
+              <q-btn :aria-label="readerLookupDocked ? 'Show translation beside text' : 'Move translation to sidebar'" :title="readerLookupDocked ? 'Show beside text' : 'Move to sidebar'" :icon="readerLookupDocked ? 'open_in_new' : 'dock_to_right'" flat round size="sm" @click="toggleReaderLookupDock" />
               <q-btn aria-label="Close translation" icon="close" flat round size="sm" @click="clearReaderLookup" />
               <div>
                 <q-btn
@@ -389,7 +391,7 @@
               rel="noopener noreferrer"
             >Другие значения и примеры в Reverso Context ↗</a>
           </section>
-
+          </Teleport>
         </div>
 
         <div
@@ -562,6 +564,7 @@
               <span :style="{ width: `${dailyReadingProgressRatio * 100}%` }" />
             </div>
           </section>
+          <div id="reader-lookup-sidebar" class="personal-reader__sidebar-lookup" />
           <div class="personal-reader__sidebar-navigation">
             <q-select
               dense
@@ -763,6 +766,12 @@ const readerStopSaving = ref(false);
 const readerStopHistory = ref<ReadingStopHistoryEntry[]>([]);
 let readingDayTimer: ReturnType<typeof setTimeout> | null = null;
 const selectedReaderText = ref('');
+const readerLookupDocked = ref(typeof localStorage !== 'undefined' && localStorage.getItem('mentor-ai:reader-lookup-docked') === 'true');
+function toggleReaderLookupDock() {
+  readerLookupDocked.value = !readerLookupDocked.value;
+  localStorage.setItem('mentor-ai:reader-lookup-docked', String(readerLookupDocked.value));
+}
+
 const readerLookupPoint = ref({ x: 0, top: 0, bottom: 0 });
 const readerLookupPosition = computed(() => {
   const width = Math.min(340, window.innerWidth - 24);
@@ -1572,7 +1581,7 @@ function handleReaderOutsideClick(event: MouseEvent) {
   const target = event.target;
   if (!(target instanceof Node)) return;
   if (readerPaper.value?.contains(target)) return;
-  if (target instanceof Element && target.closest('.personal-reader__lookup-popover')) return;
+  if (target instanceof Element && target.closest('.personal-reader__lookup')) return;
   clearReaderLookup();
 }
 function handleReaderTouchStart(event: TouchEvent) {

@@ -5485,3 +5485,17 @@ body .app-page-container .q-page::after { opacity: .12; animation: none; }
   background: var(--app-surface);
   box-shadow: 0 12px 36px rgba(0, 0, 0, .22);
 }
+
+.personal-reader__lookup-popover--docked {
+  display: none;
+}
+.personal-reader__sidebar-lookup:empty {
+  display: none;
+}
+.personal-reader__sidebar-lookup .personal-reader__lookup {
+  min-width: 0;
+  box-shadow: none;
+}
+.personal-reader__sidebar-lookup .personal-reader__lookup-heading {
+  flex-wrap: wrap;
+}
