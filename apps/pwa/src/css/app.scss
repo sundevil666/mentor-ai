@@ -2683,7 +2683,43 @@ html.mentor-theme-dark .personal-reader {
   line-height: 1.2;
 }
 
-.personal-reader__forecast-stat--read strong { color: #158b98; }
+.personal-reader__forecast-stat--read {
+  background: linear-gradient(135deg, color-mix(in srgb, #30d9ca 18%, var(--app-surface)), color-mix(in srgb, #5ca9ff 12%, var(--app-surface)));
+  border: 1px solid color-mix(in srgb, #20b9bc 42%, var(--app-border));
+  border-radius: 10px;
+  box-shadow: 0 0 0 0 rgba(26, 184, 187, 0);
+  padding: 10px 12px;
+  animation: reader-read-today-glow 4s ease-in-out infinite;
+}
+
+.personal-reader__forecast-stat--read small {
+  color: #087b86;
+  font-size: .75em;
+}
+
+.personal-reader__forecast-stat--read strong {
+  color: #087d91;
+  font-size: clamp(1.65rem, 2.2vw, 2rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+  line-height: 1.05;
+}
+
+.personal-reader__forecast-stat--read .personal-reader__forecast-value span {
+  color: #087b86;
+  font-size: .82em;
+}
+
+body.body--dark .personal-reader__forecast-stat--read small,
+body.body--dark .personal-reader__forecast-stat--read strong,
+body.body--dark .personal-reader__forecast-stat--read .personal-reader__forecast-value span {
+  color: #7ce9e4;
+}
+
+@keyframes reader-read-today-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(26, 184, 187, 0); }
+  50% { box-shadow: 0 0 18px 2px rgba(26, 184, 187, .24); }
+}
 .personal-reader__forecast-stat--goal strong { color: #7950c8; }
 
 .personal-reader__forecast-stat span {
@@ -2750,6 +2786,7 @@ html.mentor-theme-dark .personal-reader {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .personal-reader__forecast-stat--read,
   .personal-reader__goal-progress > span,
   .personal-reader__goal-progress > span::after {
     animation: none;
