@@ -70,6 +70,9 @@
               </div>
               <q-card-section class="movie-chat-composer">
                 <q-input v-model="chatDraft" outlined autogrow label="Message" maxlength="4000" :disable="chatSending" @keydown.enter.exact.prevent="submitChatMessage" />
+                <q-btn flat round icon="download" aria-label="Export chat" :disable="!chatMessages.length" @click="exportChat">
+                  <q-tooltip>Download conversation to share</q-tooltip>
+                </q-btn>
                 <q-btn color="primary" round icon="send" aria-label="Send message" :disable="!canSendChat" :loading="chatSending" @click="submitChatMessage" />
               </q-card-section>
             </q-card>
@@ -373,6 +376,27 @@ async function copyChatBlock(content: string) {
   }
 }
 
+async function exportChat() {
+  try {
+    const messages = await loadMovieChatMessages();
+    if (!messages.length) return;
+    const transcript = messages.map((message) =>
+      `[${message.createdAt}] ${message.role === 'user' ? 'You' : 'Movie coach'}\n${message.content}`,
+    ).join('\n\n---\n\n');
+    const blob = new Blob([`Film chat conversation\n\n${transcript}\n`], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `film-chat-${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    Notify.create({ type: 'warning', icon: 'error_outline', message: error instanceof Error ? error.message : 'Could not export chat.' });
+  }
+}
+
 async function submitChatMessage() {
   if (!canSendChat.value) return;
   const content = chatDraft.value.trim();
@@ -586,7 +610,7 @@ async function removeReport(report: MovieLearningReport) {
 .movie-chat-thinking { align-items: center; color: var(--app-muted-strong); display: flex; gap: 8px; }
 .movie-chat-retry { align-items: center; align-self: flex-end; background: var(--app-surface-active); border: 1px solid var(--app-border); border-radius: 12px; display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; padding: 6px 8px 6px 12px; }
 .movie-chat-retry span { color: var(--app-muted-strong); font-size: 0.86rem; }
-.movie-chat-composer { align-items: flex-end; border-top: 1px solid var(--app-border); display: grid; gap: 10px; grid-template-columns: 1fr auto; }
+.movie-chat-composer { align-items: flex-end; border-top: 1px solid var(--app-border); display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) auto auto; }
 .movie-chat-composer :deep(.q-field__native) { font-size: var(--movie-chat-font-size); line-height: 1.55; }
 .movie-chat-empty { margin: auto; }
 .movies-learning-form { padding: 0 16px 20px; }
