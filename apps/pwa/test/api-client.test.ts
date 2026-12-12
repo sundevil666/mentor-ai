@@ -2,7 +2,7 @@ import type { PersonalReadingBookArchive } from '@mentor-ai/shared';
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
-import { fetchLearningActivityTotals, fetchOfflineLessons, fetchReaderTextLookup, fetchReadingResumeSnapshot, readMyMemoryUsage, ReaderTranslationSignInRequiredError, requestMovieChatReply, saveReadingTranscripts, synchronizePersonalReadingBooks, synchronizeContentProgress, synchronizeLearningActivity, synchronizeLearningEvidence, synchronizeStatisticsSnapshots, upsertSessionHandoff } from '../src/services/api-client.js';
+import { fetchLearningActivityTotals, fetchOfflineLessons, fetchReaderTextLookup, fetchReadingResumeSnapshot, readMyMemoryUsage, ReaderTranslationSignInRequiredError, requestMovieChatReply, saveReadingTranscripts, synchronizePersonalReadingBooks, synchronizeContentProgress, synchronizeLearningActivity, synchronizeLearningEvidence, synchronizeStatisticsSnapshots, upsertSessionHandoff, verifyMovieChatModel } from '../src/services/api-client.js';
 
 class MemoryStorage implements Storage {
   private readonly values = new Map<string, string>();
@@ -46,6 +46,19 @@ describe('PWA API client', () => {
     };
     await requestMovieChatReply([{ role: 'user', content: 'Hello' }], '', '', 'gpt-6-luna');
     assert.equal(body?.model, 'gpt-6-luna');
+  });
+
+  it('asks the server to verify the selected model', async () => {
+    let url = '';
+    let body: Record<string, unknown> | undefined;
+    globalThis.fetch = async (input, init) => {
+      url = String(input);
+      body = JSON.parse(String(init?.body));
+      return jsonResponse({ model: 'gpt-6-luna' });
+    };
+    assert.deepEqual(await verifyMovieChatModel('gpt-6-luna'), { model: 'gpt-6-luna' });
+    assert.match(url, /\/api\/movie-chat\/verify-model$/);
+    assert.deepEqual(body, { model: 'gpt-6-luna' });
   });
 
   it('uploads only newer books and supplies versions to avoid repeated downloads', async () => {

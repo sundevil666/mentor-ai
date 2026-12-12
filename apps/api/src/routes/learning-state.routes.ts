@@ -17,6 +17,7 @@ import {
   listMovieLearningReports,
   deleteMovieLearningReport,
   replyToMovieChat,
+  verifyMovieChatModelSelection,
   synchronizeLearningEvents,
   upsertSessionHandoff,
   upsertReadingDeviceSession,
@@ -26,6 +27,7 @@ import { requireLearningIdentity } from '../middleware/auth-context.js';
 export const learningStateRouter = Router();
 
 learningStateRouter.post('/movie-chat', replyToMovieChat);
+learningStateRouter.post('/movie-chat/verify-model', verifyMovieChatModelSelection);
 learningStateRouter.use(requireLearningIdentity);
 
 learningStateRouter.get('/student-state', getStudentState);

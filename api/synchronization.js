@@ -2,6 +2,16 @@ const { handleError, readJsonBody, requireLearningIdentity, sendJson } = require
 
 module.exports = async (request, response) => {
   try {
+    if (request.query?.action === 'movie-chat-verify-model') {
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { message: 'Method not allowed.' });
+        return;
+      }
+      const body = await readJsonBody(request);
+      const { verifyMovieChatModel } = await import('../apps/api/src/services/movie-chat.service.js');
+      sendJson(response, 200, await verifyMovieChatModel(typeof body?.model === 'string' ? body.model : ''));
+      return;
+    }
     if (request.query?.action === 'movie-chat') {
       if (request.method !== 'POST') {
         sendJson(response, 405, { message: 'Method not allowed.' });

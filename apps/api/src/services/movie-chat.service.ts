@@ -4,6 +4,7 @@ import { isMovieChatModel } from '@mentor-ai/shared';
 export type MovieChatMessage = { role: 'user' | 'assistant'; content: string };
 
 interface OpenAiResponseBody {
+  model?: string;
   output?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }>;
   error?: { message?: string; code?: string };
   status?: string;
@@ -15,6 +16,34 @@ const maximumContextCharacters = 16_000;
 const maximumMemoryCharacters = 24_000;
 const maximumPromptCharacters = 15_000;
 export const movieCoachInstructions = `You are a personal English coach for learning through films and series. Help the learner choose content appropriate for their listening level and interests. After they watch, discuss scenes, language, accents, phrases and words they found difficult. Correct their English naturally and distinguish listening problems from vocabulary or grammar problems. Do not overwhelm them with long lists. When they ask for the final report, produce a compact report for Mentor AI with: title, what they watched, listening difficulties, useful new phrases, weak phrases or words, grammar or pronunciation observations, what is already strong, and recommended practice.`;
+
+export async function verifyMovieChatModel(model: string, request: typeof fetch = fetch) {
+  if (!isMovieChatModel(model)) throw publicMovieChatError(400, 'Choose a supported movie chat model.');
+  if (!config.openAiApiKey) throw publicMovieChatError(503, 'Movie chat is not configured on the server.');
+  const response = await request('https://api.openai.com/v1/responses', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${config.openAiApiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model,
+      input: 'Reply with OK.',
+      max_output_tokens: 256,
+      reasoning: { effort: 'low' },
+      store: false,
+    }),
+  }).catch((error: unknown) => {
+    console.error('Movie chat model check could not reach OpenAI:', error);
+    throw publicMovieChatError(502, 'The server could not reach OpenAI. Please retry shortly.');
+  });
+  const body = await response.json().catch(() => ({})) as OpenAiResponseBody;
+  if (!response.ok) throw providerError(response.status, body.error?.code);
+  if (body.model !== model || !extractReply(body)) {
+    throw publicMovieChatError(502, 'OpenAI did not confirm a working response from this model.');
+  }
+  return { model: body.model };
+}
 
 export async function createMovieChatReply(
   messages: MovieChatMessage[],

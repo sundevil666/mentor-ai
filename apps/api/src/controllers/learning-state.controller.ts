@@ -2,7 +2,7 @@ import type { RequestHandler } from 'express';
 import type { ApplicationTelemetryEvent, ContentEngagementEvent, ContentProgress, ExerciseResult, LearningActivityEvent, LearningContext, LearningEvent, LearningSessionHandoff, MovieLearningReport, ReadingDeviceSession, SpeechResult, StatisticsSnapshot } from '@mentor-ai/shared';
 import { learningStateService } from '../services/learning-state.service.js';
 import { sendData } from './http-response.js';
-import { createMovieChatReply, type MovieChatMessage } from '../services/movie-chat.service.js';
+import { createMovieChatReply, verifyMovieChatModel, type MovieChatMessage } from '../services/movie-chat.service.js';
 
 export const getStudentState: RequestHandler = sendData((req) => learningStateService.getStudentState(req.authUser));
 
@@ -87,6 +87,10 @@ export const replyToMovieChat: RequestHandler = sendData((req) =>
     fetch,
     typeof req.body?.model === 'string' ? req.body.model : undefined,
   ),
+);
+
+export const verifyMovieChatModelSelection: RequestHandler = sendData((req) =>
+  verifyMovieChatModel(typeof req.body?.model === 'string' ? req.body.model : ''),
 );
 
 export const synchronizeLearningEvents: RequestHandler = async (req, res, next) => {

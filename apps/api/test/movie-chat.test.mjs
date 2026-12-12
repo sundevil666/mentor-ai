@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { boundedHistory, createMovieChatReply } from '../dist/services/movie-chat.service.js';
+import { boundedHistory, createMovieChatReply, verifyMovieChatModel } from '../dist/services/movie-chat.service.js';
 import { config } from '../dist/config/env.js';
 
 describe('movie chat service', () => {
@@ -81,6 +81,24 @@ describe('movie chat service', () => {
       await assert.rejects(createMovieChatReply([{ role: 'user', content: 'Hello' }], '', '', async () => {
         throw new Error('Provider must not be called.');
       }, 'unknown-model'), (error) => error.statusCode === 400);
+    } finally {
+      config.openAiApiKey = previousKey;
+    }
+  });
+
+  it('confirms a model only after OpenAI returns a reply from that model', async () => {
+    const previousKey = config.openAiApiKey;
+    config.openAiApiKey = 'test-key';
+    try {
+      const request = async (_url, init) => {
+        const payload = JSON.parse(String(init?.body));
+        assert.equal(payload.model, 'gpt-6-luna');
+        assert.equal(payload.store, false);
+        return new Response(JSON.stringify({ model: 'gpt-6-luna', output: [{ type: 'message', content: [{ type: 'output_text', text: 'OK' }] }] }), { status: 200 });
+      };
+      assert.deepEqual(await verifyMovieChatModel('gpt-6-luna', request), { model: 'gpt-6-luna' });
+      await assert.rejects(verifyMovieChatModel('gpt-6-luna', async () => new Response(JSON.stringify({ model: 'gpt-5.4-mini', output: [{ type: 'message', content: [{ type: 'output_text', text: 'OK' }] }] }), { status: 200 })), (error) => error.statusCode === 502);
+      await assert.rejects(verifyMovieChatModel('bad-model', async () => { throw new Error('Must not call OpenAI.'); }), (error) => error.statusCode === 400);
     } finally {
       config.openAiApiKey = previousKey;
     }

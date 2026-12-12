@@ -33,6 +33,10 @@
       "dest": "/api/synchronization?action=movie-chat"
     },
     {
+      "src": "^/api/movie-chat/verify-model$",
+      "dest": "/api/synchronization?action=movie-chat-verify-model"
+    },
+    {
       "src": "^/api/movie-learning-reports-synchronize$",
       "dest": "/api/synchronization?action=movie-reports"
     },

@@ -25,6 +25,11 @@
                   <q-select v-model="selectedChatModel" class="movie-chat-model-select" dense outlined emit-value map-options :options="chatModelOptions" label="Model" aria-label="Movie chat model" :disable="chatSending">
                     <q-tooltip>Standard API price in USD per 1 million input / output tokens. Actual cost depends on usage.</q-tooltip>
                   </q-select>
+                  <span class="movie-chat-model-status" :class="`movie-chat-model-status--${modelCheckStatus}`" role="status" aria-live="polite">
+                    <q-spinner v-if="modelCheckStatus === 'checking'" size="16px" />
+                    <q-icon v-else :name="modelCheckStatus === 'verified' ? 'verified' : 'error_outline'" size="18px" />
+                    {{ modelCheckStatus === 'checking' ? `Checking ${selectedChatModel} with OpenAI…` : modelCheckStatus === 'verified' ? `${confirmedChatModel} confirmed by OpenAI` : modelCheckError }}
+                  </span>
                   <div class="movie-chat-font-controls" role="group" aria-label="Chat text size">
                     <q-btn flat round dense icon="text_decrease" aria-label="Decrease chat text size" :disable="chatFontSize <= minimumChatFontSize" @click="changeChatFontSize(-chatFontSizeStep)">
                       <q-tooltip>Smaller text</q-tooltip>
@@ -211,6 +216,7 @@ import { buildMovieChatMemory, maximumMovieChatUserMemoryCharacters, maximumMovi
 import { parseMovieChatContent } from 'src/services/movie-chat-content';
 import { deleteMovieLearningReport, loadMovieLearningReports, pendingMovieLearningReportCount, refreshMovieLearningReportsFromCloud, saveMovieLearningReport, syncMovieLearningReports } from 'src/services/movie-learning-reports';
 import { visibleMovieReportPages } from 'src/services/movie-report-pagination';
+import { verifyMovieChatModel } from 'src/services/api-client';
 
 const appStore = useAppStore();
 type MovieLearningTab = 'discuss' | 'memory' | 'report';
@@ -236,6 +242,10 @@ const chatFontSize = ref(Number.isFinite(storedMovieChatFontSize)
   : 16);
 const storedChatModel = typeof localStorage === 'undefined' ? null : localStorage.getItem(movieChatModelStorageKey);
 const selectedChatModel = ref(isMovieChatModel(storedChatModel) ? storedChatModel : defaultMovieChatModel);
+const confirmedChatModel = ref('');
+const modelCheckStatus = ref<'checking' | 'verified' | 'error'>('checking');
+const modelCheckError = ref('');
+let modelCheckSequence = 0;
 const chatDraft = ref('');
 const chatMessages = ref<LocalMovieChatMessage[]>([]);
 const chatSending = ref(false);
@@ -277,16 +287,32 @@ const visibleReportPages = computed(() => {
 
 watch(activeTab, async (tab) => {
   localStorage.setItem(movieLearningTabStorageKey, tab);
-  if (tab === 'discuss') await restoreChatScrollPosition();
+  if (tab === 'discuss') {
+    void checkSelectedChatModel();
+    await restoreChatScrollPosition();
+  }
 });
 
-watch(selectedChatModel, (model) => localStorage.setItem(movieChatModelStorageKey, model));
+watch(selectedChatModel, (model) => {
+  localStorage.setItem(movieChatModelStorageKey, model);
+  void checkSelectedChatModel();
+});
+
+watch(() => appStore.isOnline, (online) => {
+  if (online) void checkSelectedChatModel();
+  else {
+    modelCheckSequence += 1;
+    modelCheckStatus.value = 'error';
+    modelCheckError.value = 'Offline: model not checked';
+  }
+});
 
 watch(totalReportPages, (total) => {
   if (reportPage.value > total) reportPage.value = total;
 });
 
 onMounted(async () => {
+  if (activeTab.value === 'discuss') void checkSelectedChatModel();
   savedCoachPrompt.value = loadMovieCoachPrompt();
   coachPrompt.value = savedCoachPrompt.value;
   userMemory.value = loadMovieChatUserMemory();
@@ -297,6 +323,29 @@ onMounted(async () => {
     await refreshMovieLearningReportsFromCloud().then(refreshReports).catch(() => undefined);
   }
 });
+
+async function checkSelectedChatModel() {
+  const sequence = ++modelCheckSequence;
+  const model = selectedChatModel.value;
+  confirmedChatModel.value = '';
+  if (!appStore.isOnline) {
+    modelCheckStatus.value = 'error';
+    modelCheckError.value = 'Offline: model not checked';
+    return;
+  }
+  modelCheckStatus.value = 'checking';
+  try {
+    const result = await verifyMovieChatModel(model);
+    if (sequence !== modelCheckSequence) return;
+    if (result.model !== model) throw new Error('OpenAI returned a different model.');
+    confirmedChatModel.value = result.model;
+    modelCheckStatus.value = 'verified';
+  } catch (error) {
+    if (sequence !== modelCheckSequence) return;
+    modelCheckStatus.value = 'error';
+    modelCheckError.value = error instanceof Error ? error.message : 'Model check failed.';
+  }
+}
 
 function persistCoachPrompt() {
   saveMovieCoachPrompt(coachPrompt.value);
@@ -518,6 +567,9 @@ async function removeReport(report: MovieLearningReport) {
 .movie-chat-heading__actions { gap: 10px; }
 .movie-chat-model-select { min-width: 290px; max-width: 340px; }
 .movie-chat-model-select :deep(.q-field__native) { font-size: 0.8rem; }
+.movie-chat-model-status { align-items: center; display: inline-flex; gap: 5px; max-width: 230px; }
+.movie-chat-heading .movie-chat-model-status--verified { color: var(--q-positive); }
+.movie-chat-heading .movie-chat-model-status--error { color: var(--q-negative); }
 .movie-chat-font-controls { background: var(--app-surface-active); border: 1px solid var(--app-border); border-radius: 999px; padding: 2px; }
 .movie-chat-messages { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding: 22px 24px; }
 .movie-chat-message { border-radius: 16px; max-width: 86%; padding: 12px 15px; }

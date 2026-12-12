@@ -402,6 +402,19 @@ export async function requestMovieChatReply(
   return body.data;
 }
 
+export async function verifyMovieChatModel(model: string): Promise<{ model: string }> {
+  const response = await fetch(`${apiBaseUrl}/api/movie-chat/verify-model`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ model }),
+  });
+  const body = await response.json().catch(() => null) as ApiResponse<{ model: string }> | { error?: { message?: string } } | null;
+  if (!response.ok || !body || !('data' in body)) {
+    throw new Error(apiErrorMessageFromBody(response, body, 'Model check is unavailable.'));
+  }
+  return body.data;
+}
+
 export async function saveReadingTranscripts(chunks: ReadingTranscriptChunk[]): Promise<ReadingTranscriptChunk[]> {
   const response = await fetch(`${apiBaseUrl}/api/reader/reading-transcripts`, {
     method: 'POST',
