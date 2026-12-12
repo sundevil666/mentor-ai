@@ -67,6 +67,25 @@ describe('movie chat service', () => {
     }
   });
 
+  it('uses the selected supported model and rejects an unknown one', async () => {
+    const previousKey = config.openAiApiKey;
+    config.openAiApiKey = 'test-key';
+    let calledModel;
+    try {
+      const result = await createMovieChatReply([{ role: 'user', content: 'Hello' }], '', '', async (_url, init) => {
+        calledModel = JSON.parse(String(init?.body)).model;
+        return new Response(JSON.stringify({ output: [{ type: 'message', content: [{ type: 'output_text', text: 'Hello!' }] }] }), { status: 200 });
+      }, 'gpt-6-luna');
+      assert.equal(calledModel, 'gpt-6-luna');
+      assert.equal(result.model, 'gpt-6-luna');
+      await assert.rejects(createMovieChatReply([{ role: 'user', content: 'Hello' }], '', '', async () => {
+        throw new Error('Provider must not be called.');
+      }, 'unknown-model'), (error) => error.statusCode === 400);
+    } finally {
+      config.openAiApiKey = previousKey;
+    }
+  });
+
   it('reports an exhausted provider quota without leaking the provider response', async () => {
     const previousKey = config.openAiApiKey;
     config.openAiApiKey = 'test-key';

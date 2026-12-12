@@ -84,6 +84,8 @@ export const replyToMovieChat: RequestHandler = sendData((req) =>
     Array.isArray(req.body?.messages) ? req.body.messages as MovieChatMessage[] : [],
     typeof req.body?.prompt === 'string' ? req.body.prompt : '',
     typeof req.body?.memory === 'string' ? req.body.memory : '',
+    fetch,
+    typeof req.body?.model === 'string' ? req.body.model : undefined,
   ),
 );
 

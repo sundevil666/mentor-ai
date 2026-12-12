@@ -1,4 +1,5 @@
 import { config } from '../config/env.js';
+import { isMovieChatModel } from '@mentor-ai/shared';
 
 export type MovieChatMessage = { role: 'user' | 'assistant'; content: string };
 
@@ -20,12 +21,17 @@ export async function createMovieChatReply(
   prompt = '',
   memory = '',
   request: typeof fetch = fetch,
+  selectedModel?: string,
 ) {
   const history = boundedHistory(messages);
   if (!history.length || history.at(-1)?.role !== 'user') {
     throw new Error('A user message is required.');
   }
   if (!config.openAiApiKey) throw publicMovieChatError(503, 'Movie chat is not configured on the server.');
+  if (selectedModel !== undefined && !isMovieChatModel(selectedModel)) {
+    throw publicMovieChatError(400, 'Choose a supported movie chat model.');
+  }
+  const model = selectedModel ?? config.openAiMovieChatModel;
   const primaryPrompt = sanitizeText(prompt, maximumPromptCharacters) || movieCoachInstructions;
   const compactMemory = sanitizeText(memory, maximumMemoryCharacters);
   const input: MovieChatMessage[] = compactMemory
@@ -40,7 +46,7 @@ export async function createMovieChatReply(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: config.openAiMovieChatModel,
+        model,
         instructions: primaryPrompt,
         input,
         max_output_tokens: maxOutputTokens,
@@ -54,7 +60,7 @@ export async function createMovieChatReply(
     const body = await response.json().catch(() => ({})) as OpenAiResponseBody;
     if (!response.ok) throw providerError(response.status, body.error?.code);
     const reply = extractReply(body);
-    if (reply) return { reply, model: config.openAiMovieChatModel };
+    if (reply) return { reply, model };
   }
   throw publicMovieChatError(502, 'The AI service returned no answer. Please retry.');
 }

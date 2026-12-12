@@ -38,6 +38,16 @@ describe('PWA API client', () => {
     await assert.rejects(requestMovieChatReply([{ role: 'user', content: 'Hello' }], '', ''), /OpenAI API quota is exhausted\. \(HTTP 503\)/);
   });
 
+  it('sends the selected movie chat model', async () => {
+    let body: Record<string, unknown> | undefined;
+    globalThis.fetch = async (_url, init) => {
+      body = JSON.parse(String(init?.body));
+      return jsonResponse({ reply: 'Hello!', model: 'gpt-6-luna' });
+    };
+    await requestMovieChatReply([{ role: 'user', content: 'Hello' }], '', '', 'gpt-6-luna');
+    assert.equal(body?.model, 'gpt-6-luna');
+  });
+
   it('uploads only newer books and supplies versions to avoid repeated downloads', async () => {
     const oldVersion = '2026-10-20T12:00:00.000Z';
     const newVersion = '2026-10-21T12:00:00.000Z';

@@ -22,6 +22,9 @@
               <q-card-section class="movie-chat-heading">
                 <div><div class="text-h6">Film chat</div><span>Messages stay locally. Only recent context is sent for each answer.</span></div>
                 <div class="movie-chat-heading__actions">
+                  <q-select v-model="selectedChatModel" class="movie-chat-model-select" dense outlined emit-value map-options :options="chatModelOptions" label="Model" aria-label="Movie chat model" :disable="chatSending">
+                    <q-tooltip>Standard API price in USD per 1 million input / output tokens. Actual cost depends on usage.</q-tooltip>
+                  </q-select>
                   <div class="movie-chat-font-controls" role="group" aria-label="Chat text size">
                     <q-btn flat round dense icon="text_decrease" aria-label="Decrease chat text size" :disable="chatFontSize <= minimumChatFontSize" @click="changeChatFontSize(-chatFontSizeStep)">
                       <q-tooltip>Smaller text</q-tooltip>
@@ -199,6 +202,7 @@
 
 <script setup lang="ts">
 import type { MovieLearningReport } from '@mentor-ai/shared';
+import { defaultMovieChatModel, isMovieChatModel, movieChatModels } from '@mentor-ai/shared';
 import { copyToClipboard, Dialog, Notify } from 'quasar';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useAppStore } from 'src/stores/app-store';
@@ -214,6 +218,11 @@ type ChatScrollBehavior = 'auto' | 'smooth';
 const movieLearningTabStorageKey = 'mentor-ai:movie-learning-tab:v1';
 const movieChatFontSizeStorageKey = 'mentor-ai:movie-chat-font-size:v1';
 const movieChatScrollPositionStorageKey = 'mentor-ai:movie-chat-scroll-position:v1';
+const movieChatModelStorageKey = 'mentor-ai:movie-chat-model:v1';
+const chatModelOptions = movieChatModels.map((model) => ({
+  value: model.id,
+  label: `${model.id} · $${model.inputPrice.toFixed(2)} in / $${model.outputPrice.toFixed(2)} out`,
+}));
 const minimumChatFontSize = 14;
 const maximumChatFontSize = 22;
 const chatFontSizeStep = 2;
@@ -225,6 +234,8 @@ const activeTab = ref<MovieLearningTab>(movieLearningTabs.includes(storedMovieLe
 const chatFontSize = ref(Number.isFinite(storedMovieChatFontSize)
   ? Math.min(maximumChatFontSize, Math.max(minimumChatFontSize, storedMovieChatFontSize))
   : 16);
+const storedChatModel = typeof localStorage === 'undefined' ? null : localStorage.getItem(movieChatModelStorageKey);
+const selectedChatModel = ref(isMovieChatModel(storedChatModel) ? storedChatModel : defaultMovieChatModel);
 const chatDraft = ref('');
 const chatMessages = ref<LocalMovieChatMessage[]>([]);
 const chatSending = ref(false);
@@ -268,6 +279,8 @@ watch(activeTab, async (tab) => {
   localStorage.setItem(movieLearningTabStorageKey, tab);
   if (tab === 'discuss') await restoreChatScrollPosition();
 });
+
+watch(selectedChatModel, (model) => localStorage.setItem(movieChatModelStorageKey, model));
 
 watch(totalReportPages, (total) => {
   if (reportPage.value > total) reportPage.value = total;
@@ -333,7 +346,7 @@ async function requestChatReply() {
   chatSending.value = true;
   chatError.value = '';
   try {
-    const response = await sendMovieChatMessage(chatMessages.value, savedCoachPrompt.value, movieMemory.value);
+    const response = await sendMovieChatMessage(chatMessages.value, savedCoachPrompt.value, movieMemory.value, selectedChatModel.value);
     await appendMovieChatMessage('assistant', response.reply);
     chatMessages.value = await loadMovieChatMessages();
     await scrollChatToEnd();
@@ -503,6 +516,8 @@ async function removeReport(report: MovieLearningReport) {
 .movie-chat-heading span { color: var(--app-muted-strong); font-size: 0.86rem; }
 .movie-chat-heading__actions, .movie-chat-font-controls { align-items: center; display: flex; flex: 0 0 auto; }
 .movie-chat-heading__actions { gap: 10px; }
+.movie-chat-model-select { min-width: 290px; max-width: 340px; }
+.movie-chat-model-select :deep(.q-field__native) { font-size: 0.8rem; }
 .movie-chat-font-controls { background: var(--app-surface-active); border: 1px solid var(--app-border); border-radius: 999px; padding: 2px; }
 .movie-chat-messages { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding: 22px 24px; }
 .movie-chat-message { border-radius: 16px; max-width: 86%; padding: 12px 15px; }
@@ -578,6 +593,9 @@ async function removeReport(report: MovieLearningReport) {
   .movie-chat-composer { padding: 10px 16px; }
 }
 @media (max-width: 760px) {
+  .movie-chat-heading { align-items: stretch; flex-direction: column; }
+  .movie-chat-heading__actions { flex-wrap: wrap; }
+  .movie-chat-model-select { flex: 1 1 245px; max-width: none; min-width: 0; }
   .movie-memory-actions { grid-template-columns: 1fr; }
   .movie-memory-actions .q-btn { justify-self: start; }
   .movie-report-card__heading { align-items: stretch; flex-direction: column; }

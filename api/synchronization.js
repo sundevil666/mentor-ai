@@ -14,6 +14,8 @@ module.exports = async (request, response) => {
         messages,
         typeof body?.prompt === 'string' ? body.prompt : '',
         typeof body?.memory === 'string' ? body.memory : '',
+        fetch,
+        typeof body?.model === 'string' ? body.model : undefined,
       ));
       return;
     }

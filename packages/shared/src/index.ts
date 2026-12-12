@@ -1,4 +1,5 @@
 export type { BookReadingAnalytics, BookReadingAnalyticsReceipt } from './book-reading-analytics.js';
+export { defaultMovieChatModel, isMovieChatModel, movieChatModels } from './movie-chat-models.js';
 import type { WorkShift, WorkShiftTiming } from './work-shifts.js';
 export {
   getWorkShiftTiming,

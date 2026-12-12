@@ -47,8 +47,8 @@ export async function appendMovieChatMessage(role: LocalMovieChatMessage['role']
   return message;
 }
 
-export async function sendMovieChatMessage(messages: LocalMovieChatMessage[], prompt: string, memory: string) {
-  return requestMovieChatReply(messages.map(({ role, content }) => ({ role, content })), prompt, memory);
+export async function sendMovieChatMessage(messages: LocalMovieChatMessage[], prompt: string, memory: string, model: string) {
+  return requestMovieChatReply(messages.map(({ role, content }) => ({ role, content })), prompt, memory, model);
 }
 
 async function pruneMovieChatMessages() {
