@@ -2684,21 +2684,23 @@ html.mentor-theme-dark .personal-reader {
 }
 
 .personal-reader__forecast-stat--read {
-  background: linear-gradient(135deg, color-mix(in srgb, #30d9ca 18%, var(--app-surface)), color-mix(in srgb, #5ca9ff 12%, var(--app-surface)));
-  border: 1px solid color-mix(in srgb, #20b9bc 42%, var(--app-border));
+  --reader-read-color: hsl(var(--reader-read-hue) 78% 34%);
+  background: color-mix(in srgb, hsl(var(--reader-read-hue) 85% 50%) 14%, var(--app-surface));
+  border: 1px solid color-mix(in srgb, var(--reader-read-color) 45%, var(--app-border));
   border-radius: 10px;
-  box-shadow: 0 0 0 0 rgba(26, 184, 187, 0);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--reader-read-color) 0%, transparent);
   padding: 10px 12px;
   animation: reader-read-today-glow 4s ease-in-out infinite;
+  transition: background-color 700ms ease, border-color 700ms ease;
 }
 
 .personal-reader__forecast-stat--read small {
-  color: #087b86;
+  color: var(--reader-read-color);
   font-size: .75em;
 }
 
 .personal-reader__forecast-stat--read strong {
-  color: #087d91;
+  color: var(--reader-read-color);
   font-size: clamp(1.65rem, 2.2vw, 2rem);
   font-variant-numeric: tabular-nums;
   letter-spacing: -.035em;
@@ -2706,19 +2708,17 @@ html.mentor-theme-dark .personal-reader {
 }
 
 .personal-reader__forecast-stat--read .personal-reader__forecast-value span {
-  color: #087b86;
+  color: var(--reader-read-color);
   font-size: .82em;
 }
 
-body.body--dark .personal-reader__forecast-stat--read small,
-body.body--dark .personal-reader__forecast-stat--read strong,
-body.body--dark .personal-reader__forecast-stat--read .personal-reader__forecast-value span {
-  color: #7ce9e4;
+body.body--dark .personal-reader__forecast-stat--read {
+  --reader-read-color: hsl(var(--reader-read-hue) 82% 72%);
 }
 
 @keyframes reader-read-today-glow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(26, 184, 187, 0); }
-  50% { box-shadow: 0 0 18px 2px rgba(26, 184, 187, .24); }
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--reader-read-color) 0%, transparent); }
+  50% { box-shadow: 0 0 18px 2px color-mix(in srgb, var(--reader-read-color) 25%, transparent); }
 }
 .personal-reader__forecast-stat--goal strong { color: #7950c8; }
 

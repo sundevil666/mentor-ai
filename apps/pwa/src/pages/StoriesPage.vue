@@ -535,10 +535,10 @@
             :class="`personal-reader__forecast--${dailyReadingGoalState}`"
             :aria-label="bookReadingForecastAriaLabel"
           >
-            <div class="personal-reader__forecast-stat personal-reader__forecast-stat--read">
+            <div class="personal-reader__forecast-stat personal-reader__forecast-stat--read" :style="{ '--reader-read-hue': String(readerReadHue) }">
               <small>Read today</small>
               <div class="personal-reader__forecast-value">
-                <strong>{{ dailyReadingWords.toLocaleString('en') }}</strong>
+                <strong :aria-label="`${dailyReadingWords.toLocaleString('en')} words read today`">{{ animatedDailyReadingWords.toLocaleString('en') }}</strong>
                 <span>words</span>
               </div>
             </div>
@@ -987,6 +987,26 @@ const dailyReadingWords = computed(() => dailyWordsRead(dailyReadingProgress.val
 const readingForecastToday = ref(new Date());
 const dailyReadingTarget = computed(() => dailyReadingTargetWords(dailyReadingProgress.value));
 const dailyReadingProgressRatio = computed(() => Math.min(1, dailyReadingWords.value / dailyReadingTarget.value));
+const readerReadHue = computed(() => Math.round(5 + 135 * dailyReadingProgressRatio.value));
+const animatedDailyReadingWords = ref(dailyReadingWords.value);
+let readerCountAnimationFrame = 0;
+watch(dailyReadingWords, (next, previous) => {
+  cancelAnimationFrame(readerCountAnimationFrame);
+  if (next <= previous || !readingMode.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    animatedDailyReadingWords.value = next;
+    return;
+  }
+  const from = animatedDailyReadingWords.value;
+  const started = performance.now();
+  const duration = 700;
+  const tick = (now: number) => {
+    const progress = Math.min(1, (now - started) / duration);
+    const eased = 1 - (1 - progress) ** 3;
+    animatedDailyReadingWords.value = Math.round(from + (next - from) * eased);
+    if (progress < 1) readerCountAnimationFrame = requestAnimationFrame(tick);
+  };
+  readerCountAnimationFrame = requestAnimationFrame(tick);
+});
 const dailyReadingGoalState = computed(() => dailyReadingWords.value >= dailyReadingTarget.value * 1.5 ? 'exceeded' : dailyReadingWords.value >= dailyReadingTarget.value ? 'complete' : 'building');
 const currentBookReadingForecast = computed(() => bookReadingForecast(
   selectedBook.value?.wordCount ?? 0,
@@ -1162,7 +1182,7 @@ onMounted(async () => {
     await openStory(requestedStoryId);
   }
 });
-onBeforeUnmount(() => { persistProgress(); });
+onBeforeUnmount(() => { cancelAnimationFrame(readerCountAnimationFrame); persistProgress(); });
 onUnmounted(() => {
   window.removeEventListener('translation-usage-updated', loadTranslationUsage);
   window.removeEventListener('mentor-ai:daily-server-maintenance-finished', loadTranslationUsage);
