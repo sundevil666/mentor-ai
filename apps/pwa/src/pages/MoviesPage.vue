@@ -21,6 +21,12 @@
             <q-card flat bordered class="movies-learning-card movie-chat-card" :style="{ '--movie-chat-font-size': `${chatFontSize}px` }">
               <q-card-section class="movie-chat-heading">
                 <div><div class="text-h6">Film chat</div><span>Messages stay locally. Only recent context is sent for each answer.</span></div>
+                <div class="movie-chat-conversations">
+                  <q-select class="movie-chat-conversation-select" :model-value="selectedChatId" :options="chatOptions" dense outlined emit-value map-options label="Conversation" aria-label="Film chat conversation" :disable="chatSending || chatSaving || chatSwitching" @update:model-value="selectChat">
+                    <q-tooltip>Conversations are stored on this device. Dates show when each was created.</q-tooltip>
+                  </q-select>
+                  <q-btn color="primary" outline no-caps icon="add" label="New chat" :disable="chatSending || chatSaving || chatSwitching" @click="startNewChat" />
+                </div>
                 <div class="movie-chat-heading__actions">
                   <q-select v-model="selectedChatModel" class="movie-chat-model-select" dense outlined emit-value map-options :options="chatModelOptions" label="Model" aria-label="Movie chat model" :disable="chatSending">
                     <q-tooltip>Standard API price in USD per 1 million input / output tokens. Actual cost depends on usage.</q-tooltip>
@@ -214,7 +220,7 @@ import { defaultMovieChatModel, isMovieChatModel, movieChatModels } from '@mento
 import { copyToClipboard, Dialog, Notify } from 'quasar';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useAppStore } from 'src/stores/app-store';
-import { appendMovieChatMessage, loadMovieChatMessages, loadMovieChatUserMemory, loadMovieCoachPrompt, saveMovieChatUserMemory, saveMovieCoachPrompt, sendMovieChatMessage, type LocalMovieChatMessage } from 'src/services/movie-chat';
+import { appendMovieChatMessage, createMovieChat, loadMovieChatMessages, loadMovieChats, loadMovieChatUserMemory, loadMovieCoachPrompt, saveMovieChatUserMemory, saveMovieCoachPrompt, sendMovieChatMessage, type LocalMovieChat, type LocalMovieChatMessage } from 'src/services/movie-chat';
 import { buildMovieChatMemory, maximumMovieChatUserMemoryCharacters, maximumMovieCoachPromptCharacters } from 'src/services/movie-chat-memory';
 import { parseMovieChatContent } from 'src/services/movie-chat-content';
 import { deleteMovieLearningReport, loadMovieLearningReports, pendingMovieLearningReportCount, refreshMovieLearningReportsFromCloud, saveMovieLearningReport, syncMovieLearningReports } from 'src/services/movie-learning-reports';
@@ -228,6 +234,7 @@ const movieLearningTabStorageKey = 'mentor-ai:movie-learning-tab:v1';
 const movieChatFontSizeStorageKey = 'mentor-ai:movie-chat-font-size:v1';
 const movieChatScrollPositionStorageKey = 'mentor-ai:movie-chat-scroll-position:v1';
 const movieChatModelStorageKey = 'mentor-ai:movie-chat-model:v1';
+const selectedMovieChatStorageKey = 'mentor-ai:selected-movie-chat:v1';
 const chatModelOptions = movieChatModels.map((model) => ({
   value: model.id,
   label: `${model.id} · $${model.inputPrice.toFixed(2)} in / $${model.outputPrice.toFixed(2)} out`,
@@ -250,8 +257,14 @@ const modelCheckStatus = ref<'checking' | 'verified' | 'error'>('checking');
 const modelCheckError = ref('');
 let modelCheckSequence = 0;
 const chatDraft = ref('');
+const chatDrafts = new Map<string, string>();
+const chats = ref<LocalMovieChat[]>([]);
+const selectedChatId = ref('');
+const chatSwitching = ref(false);
+let chatSelectionSequence = 0;
 const chatMessages = ref<LocalMovieChatMessage[]>([]);
 const chatSending = ref(false);
+const chatSaving = ref(false);
 const chatError = ref('');
 const chatScroll = ref<HTMLElement | null>(null);
 const reportListScroll = ref<HTMLElement | null>(null);
@@ -270,8 +283,12 @@ const coachPrompt = ref('');
 const savedCoachPrompt = ref('');
 const reportsPerPage = 10;
 const canSave = computed(() => Boolean(movieTitle.value.trim() && watchedAt.value && reportText.value.trim()));
-const canSendChat = computed(() => Boolean(chatDraft.value.trim() && appStore.isOnline && !chatSending.value));
+const canSendChat = computed(() => Boolean(selectedChatId.value && chatDraft.value.trim() && appStore.isOnline && !chatSending.value && !chatSaving.value && !chatSwitching.value));
 const hasUnansweredMessage = computed(() => chatMessages.value.at(-1)?.role === 'user');
+const chatOptions = computed(() => chats.value.map((chat) => ({
+  value: chat.id,
+  label: `${chat.title || 'New chat'} · ${new Date(chat.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`,
+})));
 const movieMemory = computed(() => buildMovieChatMemory(userMemory.value, reports.value));
 const reportDialogOpen = computed({
   get: () => Boolean(selectedReport.value),
@@ -319,13 +336,46 @@ onMounted(async () => {
   savedCoachPrompt.value = loadMovieCoachPrompt();
   coachPrompt.value = savedCoachPrompt.value;
   userMemory.value = loadMovieChatUserMemory();
-  chatMessages.value = await loadMovieChatMessages();
+  chats.value = await loadMovieChats();
+  const storedChatId = localStorage.getItem(selectedMovieChatStorageKey);
+  await selectChat(chats.value.some((chat) => chat.id === storedChatId) ? storedChatId! : chats.value[0]!.id);
   await refreshReports();
   if (activeTab.value === 'discuss') await restoreChatScrollPosition();
   if (appStore.isOnline) {
     await refreshMovieLearningReportsFromCloud().then(refreshReports).catch(() => undefined);
   }
 });
+
+async function selectChat(chatId: string) {
+  if (chatSending.value || chatSaving.value || !chats.value.some((chat) => chat.id === chatId)) return;
+  const sequence = ++chatSelectionSequence;
+  if (selectedChatId.value) chatDrafts.set(selectedChatId.value, chatDraft.value);
+  selectedChatId.value = chatId;
+  localStorage.setItem(selectedMovieChatStorageKey, chatId);
+  chatDraft.value = chatDrafts.get(chatId) ?? '';
+  chatMessages.value = [];
+  chatError.value = '';
+  chatSwitching.value = true;
+  try {
+    const messages = await loadMovieChatMessages(chatId);
+    if (sequence !== chatSelectionSequence) return;
+    chatMessages.value = messages;
+    await restoreChatScrollPosition();
+  } finally {
+    if (sequence === chatSelectionSequence) chatSwitching.value = false;
+  }
+}
+
+async function startNewChat() {
+  if (chatSending.value || chatSaving.value || chatSwitching.value) return;
+  try {
+    const chat = await createMovieChat();
+    chats.value = [chat, ...chats.value];
+    await selectChat(chat.id);
+  } catch (error) {
+    Notify.create({ type: 'warning', icon: 'error_outline', message: error instanceof Error ? error.message : 'Could not create chat.' });
+  }
+}
 
 async function checkSelectedChatModel() {
   const sequence = ++modelCheckSequence;
@@ -378,12 +428,12 @@ async function copyChatBlock(content: string) {
 
 async function exportChat() {
   try {
-    const messages = await loadMovieChatMessages();
+    const messages = await loadMovieChatMessages(selectedChatId.value);
     if (!messages.length) return;
     const transcript = messages.map((message) =>
       `[${message.createdAt}] ${message.role === 'user' ? 'You' : 'Movie coach'}\n${message.content}`,
     ).join('\n\n---\n\n');
-    const blob = new Blob([`Film chat conversation\n\n${transcript}\n`], { type: 'text/plain;charset=utf-8' });
+    const blob = new Blob([`Film chat conversation · created ${chats.value.find((chat) => chat.id === selectedChatId.value)?.createdAt ?? ''}\n\n${transcript}\n`], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -400,14 +450,19 @@ async function exportChat() {
 async function submitChatMessage() {
   if (!canSendChat.value) return;
   const content = chatDraft.value.trim();
+  chatSaving.value = true;
   chatDraft.value = '';
   try {
-    await appendMovieChatMessage('user', content);
-    chatMessages.value = await loadMovieChatMessages();
+    await appendMovieChatMessage(selectedChatId.value, 'user', content);
+    chats.value = await loadMovieChats();
+    chatMessages.value = await loadMovieChatMessages(selectedChatId.value);
     await scrollChatToEnd();
   } catch (error) {
+    chatDraft.value = content;
     Notify.create({ type: 'warning', icon: 'error_outline', message: error instanceof Error ? error.message : 'The message could not be saved.' });
     return;
+  } finally {
+    chatSaving.value = false;
   }
   await requestChatReply();
 }
@@ -420,8 +475,8 @@ async function requestChatReply() {
   chatError.value = '';
   try {
     const response = await sendMovieChatMessage(chatMessages.value, savedCoachPrompt.value, movieMemory.value, selectedChatModel.value);
-    await appendMovieChatMessage('assistant', response.reply);
-    chatMessages.value = await loadMovieChatMessages();
+    await appendMovieChatMessage(selectedChatId.value, 'assistant', response.reply);
+    chatMessages.value = await loadMovieChatMessages(selectedChatId.value);
     await scrollChatToEnd();
   } catch (error) {
     chatError.value = error instanceof Error ? error.message : 'Movie chat is unavailable.';
@@ -441,13 +496,13 @@ async function scrollChatToEnd(behavior: ChatScrollBehavior = 'smooth') {
 }
 function rememberChatScrollPosition() {
   if (!chatScroll.value) return;
-  localStorage.setItem(movieChatScrollPositionStorageKey, String(chatScroll.value.scrollTop));
+  if (selectedChatId.value) localStorage.setItem(`${movieChatScrollPositionStorageKey}:${selectedChatId.value}`, String(chatScroll.value.scrollTop));
 }
 async function restoreChatScrollPosition() {
   await nextTick();
   const scrollElement = chatScroll.value;
   if (!scrollElement) return;
-  const storedValue = localStorage.getItem(movieChatScrollPositionStorageKey);
+  const storedValue = localStorage.getItem(`${movieChatScrollPositionStorageKey}:${selectedChatId.value}`);
   const storedPosition = storedValue === null ? Number.NaN : Number(storedValue);
   scrollElement.scrollTop = Number.isFinite(storedPosition)
     ? Math.max(0, Math.min(storedPosition, scrollElement.scrollHeight - scrollElement.clientHeight))
@@ -586,9 +641,12 @@ async function removeReport(report: MovieLearningReport) {
 .movie-report-input :deep(.q-field__native::-webkit-scrollbar-track) { background: transparent; }
 .movie-chat-card { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; min-height: 0; }
 .movie-chat-heading { align-items: center; border-bottom: 1px solid var(--app-border); display: flex; gap: 16px; justify-content: space-between; }
+.movie-chat-conversations { align-items: center; display: flex; flex: 1 1 300px; gap: 8px; min-width: 260px; }
+.movie-chat-conversation-select { flex: 1 1 auto; min-width: 190px; }
 .movie-chat-heading span { color: var(--app-muted-strong); font-size: 0.86rem; }
 .movie-chat-heading__actions, .movie-chat-font-controls { align-items: center; display: flex; flex: 0 0 auto; }
 .movie-chat-heading__actions { gap: 10px; }
+.movie-chat-heading { flex-wrap: wrap; }
 .movie-chat-model-select { min-width: 290px; max-width: 340px; }
 .movie-chat-model-select :deep(.q-field__native) { font-size: 0.8rem; }
 .movie-chat-model-status { align-items: center; display: inline-flex; gap: 5px; max-width: 230px; }
@@ -669,6 +727,7 @@ async function removeReport(report: MovieLearningReport) {
   .movie-chat-composer { padding: 10px 16px; }
 }
 @media (max-width: 760px) {
+  .movie-chat-conversations { flex: 1 1 100%; }
   .movie-chat-heading { align-items: stretch; flex-direction: column; }
   .movie-chat-heading__actions { flex-wrap: wrap; }
   .movie-chat-model-select { flex: 1 1 245px; max-width: none; min-width: 0; }

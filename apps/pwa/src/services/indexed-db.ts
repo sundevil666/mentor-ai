@@ -1,6 +1,6 @@
 import { openDB } from 'idb';
 
-export const mentorDb = openDB('mentor-ai', 19, {
+export const mentorDb = openDB('mentor-ai', 20, {
   upgrade(db, oldVersion) {
     if (!db.objectStoreNames.contains('book-reading-analytics')) {
       db.createObjectStore('book-reading-analytics', { keyPath: 'id' });
@@ -114,6 +114,9 @@ export const mentorDb = openDB('mentor-ai', 19, {
 
     if (!db.objectStoreNames.contains('movie-chat-messages')) {
       db.createObjectStore('movie-chat-messages', { keyPath: 'id' });
+    }
+    if (!db.objectStoreNames.contains('movie-chats')) {
+      db.createObjectStore('movie-chats', { keyPath: 'id' });
     }
   },
 });
