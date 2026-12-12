@@ -324,41 +324,6 @@
           @touchcancel="resetReaderTouch"
           @wheel="handleReaderWheel"
         >
-          <section
-            v-if="readingMode && selectedBook"
-            class="personal-reader__forecast"
-            :class="`personal-reader__forecast--${dailyReadingGoalState}`"
-            :aria-label="bookReadingForecastAriaLabel"
-          >
-            <div class="personal-reader__forecast-stat personal-reader__forecast-stat--read">
-              <small>Read today</small>
-              <div class="personal-reader__forecast-value">
-                <strong>{{ dailyReadingWords.toLocaleString('en') }}</strong>
-                <span>words</span>
-              </div>
-            </div>
-            <div class="personal-reader__forecast-stat personal-reader__forecast-stat--remaining">
-              <strong>{{ bookReadingDaysLabel }}</strong>
-              <span>Finish {{ bookReadingFinishDate }}</span>
-            </div>
-            <div class="personal-reader__forecast-stat personal-reader__forecast-stat--goal">
-              <small>Today's goal</small>
-              <div class="personal-reader__forecast-value">
-                <strong>{{ dailyReadingTarget.toLocaleString('en') }}</strong>
-                <span>words</span>
-              </div>
-            </div>
-            <div
-              class="personal-reader__goal-progress"
-              role="progressbar"
-              aria-label="Today's reading goal progress"
-              aria-valuemin="0"
-              :aria-valuemax="dailyReadingTarget"
-              :aria-valuenow="dailyReadingWords"
-            >
-              <span :style="{ width: `${dailyReadingProgressRatio * 100}%` }" />
-            </div>
-          </section>
           <article ref="readerPaper" class="personal-reader__paper" :style="{ fontSize: `${readerFontSize}px` }" @click="handleReaderTextTap">
             <ReaderBookText :pages="renderedBookPages" />
           </article>
@@ -562,6 +527,41 @@
           </section>
 
 
+          <section
+            v-if="readingMode && selectedBook"
+            class="personal-reader__forecast"
+            :class="`personal-reader__forecast--${dailyReadingGoalState}`"
+            :aria-label="bookReadingForecastAriaLabel"
+          >
+            <div class="personal-reader__forecast-stat personal-reader__forecast-stat--read">
+              <small>Read today</small>
+              <div class="personal-reader__forecast-value">
+                <strong>{{ dailyReadingWords.toLocaleString('en') }}</strong>
+                <span>words</span>
+              </div>
+            </div>
+            <div class="personal-reader__forecast-stat personal-reader__forecast-stat--remaining">
+              <strong>{{ bookReadingDaysLabel }}</strong>
+              <span>Finish {{ bookReadingFinishDate }}</span>
+            </div>
+            <div class="personal-reader__forecast-stat personal-reader__forecast-stat--goal">
+              <small>Today's goal</small>
+              <div class="personal-reader__forecast-value">
+                <strong>{{ dailyReadingTarget.toLocaleString('en') }}</strong>
+                <span>words</span>
+              </div>
+            </div>
+            <div
+              class="personal-reader__goal-progress"
+              role="progressbar"
+              aria-label="Today's reading goal progress"
+              aria-valuemin="0"
+              :aria-valuemax="dailyReadingTarget"
+              :aria-valuenow="dailyReadingWords"
+            >
+              <span :style="{ width: `${dailyReadingProgressRatio * 100}%` }" />
+            </div>
+          </section>
           <div class="personal-reader__sidebar-navigation">
             <q-select
               dense
