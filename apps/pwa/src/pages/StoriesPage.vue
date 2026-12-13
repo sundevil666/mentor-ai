@@ -535,11 +535,14 @@
             :class="`personal-reader__forecast--${dailyReadingGoalState}`"
             :aria-label="bookReadingForecastAriaLabel"
           >
-            <div class="personal-reader__forecast-stat personal-reader__forecast-stat--read" :style="{ '--reader-read-hue': String(readerReadHue) }">
+            <div class="personal-reader__forecast-stat personal-reader__forecast-stat--read" :class="{ 'personal-reader__forecast-stat--celebrating': readerCelebrating }" :style="{ '--reader-read-hue': String(readerReadHue), '--reader-celebration-scale': String(readerCelebrationScale) }">
               <small>Read today</small>
               <div class="personal-reader__forecast-value">
                 <strong :aria-label="`${dailyReadingWords.toLocaleString('en')} words read today`">{{ animatedDailyReadingWords.toLocaleString('en') }}</strong>
                 <span>words</span>
+              </div>
+              <div v-if="readerCelebrating" class="personal-reader__read-fireworks" aria-hidden="true">
+                <i v-for="spark in readerFireworkSparks" :key="spark" :style="{ '--spark-angle': (spark * 360 / readerFireworkSparks) + 'deg', '--spark-delay': ((spark % 3) * 55) + 'ms' }" />
               </div>
             </div>
             <div class="personal-reader__forecast-stat personal-reader__forecast-stat--remaining">
@@ -989,21 +992,32 @@ const dailyReadingTarget = computed(() => dailyReadingTargetWords(dailyReadingPr
 const dailyReadingProgressRatio = computed(() => Math.min(1, dailyReadingWords.value / dailyReadingTarget.value));
 const readerReadHue = computed(() => Math.round(5 + 135 * dailyReadingProgressRatio.value));
 const animatedDailyReadingWords = ref(dailyReadingWords.value);
+const readerCelebrating = ref(false);
+const readerCelebrationScale = computed(() => dailyReadingProgressRatio.value >= 1 ? 1.9 : 0.55 + dailyReadingProgressRatio.value * 0.8);
+const readerFireworkSparks = computed(() => dailyReadingProgressRatio.value >= 1 ? 24 : Math.round(6 + dailyReadingProgressRatio.value * 10));
 let readerCountAnimationFrame = 0;
+let readerCelebrationTimer: ReturnType<typeof setTimeout> | null = null;
 watch(dailyReadingWords, (next, previous) => {
   cancelAnimationFrame(readerCountAnimationFrame);
+  if (readerCelebrationTimer) clearTimeout(readerCelebrationTimer);
+  readerCelebrating.value = false;
   if (next <= previous || !readingMode.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     animatedDailyReadingWords.value = next;
     return;
   }
   const from = animatedDailyReadingWords.value;
   const started = performance.now();
-  const duration = 700;
+  const duration = 1550;
   const tick = (now: number) => {
     const progress = Math.min(1, (now - started) / duration);
-    const eased = 1 - (1 - progress) ** 3;
+    const eased = progress < 0.5 ? 2 * progress * progress : 1 - ((-2 * progress + 2) ** 2) / 2;
     animatedDailyReadingWords.value = Math.round(from + (next - from) * eased);
-    if (progress < 1) readerCountAnimationFrame = requestAnimationFrame(tick);
+    if (progress < 1) {
+      readerCountAnimationFrame = requestAnimationFrame(tick);
+    } else {
+      readerCelebrating.value = true;
+      readerCelebrationTimer = setTimeout(() => { readerCelebrating.value = false; }, 1350);
+    }
   };
   readerCountAnimationFrame = requestAnimationFrame(tick);
 });
@@ -1182,7 +1196,11 @@ onMounted(async () => {
     await openStory(requestedStoryId);
   }
 });
-onBeforeUnmount(() => { cancelAnimationFrame(readerCountAnimationFrame); persistProgress(); });
+onBeforeUnmount(() => {
+  cancelAnimationFrame(readerCountAnimationFrame);
+  if (readerCelebrationTimer) clearTimeout(readerCelebrationTimer);
+  persistProgress();
+});
 onUnmounted(() => {
   window.removeEventListener('translation-usage-updated', loadTranslationUsage);
   window.removeEventListener('mentor-ai:daily-server-maintenance-finished', loadTranslationUsage);

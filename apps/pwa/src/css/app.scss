@@ -2692,6 +2692,57 @@ html.mentor-theme-dark .personal-reader {
   padding: 10px 12px;
   animation: reader-read-today-glow 4s ease-in-out infinite;
   transition: background-color 700ms ease, border-color 700ms ease;
+  position: relative;
+  isolation: isolate;
+}
+
+.personal-reader__forecast-stat--celebrating {
+  animation: reader-read-celebration 1.25s ease-out both;
+}
+
+.personal-reader__read-fireworks {
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+}
+
+.personal-reader__read-fireworks i {
+  animation: reader-read-spark 1.1s cubic-bezier(.15, .55, .25, 1) var(--spark-delay) both;
+  background: var(--reader-read-color);
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+  color: var(--reader-read-color);
+  height: 5px;
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  width: 5px;
+}
+
+.personal-reader__read-fireworks i:nth-child(3n) {
+  background: #ffc044;
+  color: #ffc044;
+  height: 7px;
+  width: 7px;
+}
+
+.personal-reader__read-fireworks i:nth-child(even) {
+  left: 38%;
+  top: 38%;
+}
+
+@keyframes reader-read-spark {
+  0% { opacity: 0; transform: rotate(var(--spark-angle)) translateX(0) scale(.3); }
+  18% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--spark-angle)) translateX(calc(38px * var(--reader-celebration-scale))) scale(.2); }
+}
+
+@keyframes reader-read-celebration {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  35% { box-shadow: 0 0 24px 5px color-mix(in srgb, var(--reader-read-color) 45%, transparent); }
 }
 
 .personal-reader__forecast-stat--read small {
@@ -2786,7 +2837,10 @@ body.body--dark .personal-reader__forecast-stat--read {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .personal-reader__read-fireworks { display: none; }
   .personal-reader__forecast-stat--read,
+  .personal-reader__forecast-stat--celebrating,
+  .personal-reader__read-fireworks i,
   .personal-reader__goal-progress > span,
   .personal-reader__goal-progress > span::after {
     animation: none;
