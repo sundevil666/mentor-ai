@@ -71,13 +71,19 @@ test('marks uploaded lesson versions as synchronized after success', async () =>
   const directory = await mkdtemp(join(tmpdir(), 'mentor-ai-lesson-queue-'));
   const paths = await writeFixture(directory);
   let uploaded;
+  let verified;
   const result = await synchronizeLessonQueue({
     ...paths,
     force: true,
     now: () => new Date('2026-09-12T12:00:00.000Z'),
     fetchImpl: async (url, init) => {
       const requestBody = JSON.parse(init.body);
-      if (requestBody.action === 'verify') return new Response(JSON.stringify({ data: { ids: [lesson.id] } }), { status: 200 });
+      if (requestBody.action === 'verify') {
+        assert.equal(url, paths.apiUrl);
+        verified = requestBody;
+        return new Response(JSON.stringify({ data: { ids: [lesson.id] } }), { status: 200 });
+      }
+      assert.equal(url, paths.apiUrl);
       uploaded = requestBody;
       return new Response('{"data":{"importedCount":1}}', { status: 200 });
     },
@@ -85,6 +91,7 @@ test('marks uploaded lesson versions as synchronized after success', async () =>
   assert.equal(result.reason, 'synchronized');
   assert.equal(result.pendingCount, 0);
   assert.deepEqual(uploaded, { lessons: [lesson] });
+  assert.deepEqual(verified, { action: 'verify', ids: [lesson.id] });
   const state = JSON.parse(await readFile(paths.statePath, 'utf8'));
   assert.equal(state.syncedFingerprints[lesson.id], fingerprintLesson(lesson));
   const clearedLibrary = JSON.parse(await readFile(paths.libraryPath, 'utf8'));
@@ -105,6 +112,44 @@ test('keeps an acknowledged import pending when database verification misses it'
   assert.equal(result.reason, 'failed');
   assert.equal(result.pendingCount, 1);
   assert.equal((await readLibraryFixture(paths)).lessons.length, 1);
+});
+
+test('keeps an acknowledged import pending when database verification is unavailable', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'mentor-ai-lesson-queue-'));
+  const paths = await writeFixture(directory);
+  const result = await synchronizeLessonQueue({
+    ...paths,
+    force: true,
+    fetchImpl: async (_url, init) => JSON.parse(init.body).action === 'verify'
+      ? new Response('', { status: 405 })
+      : new Response('{"data":{"importedCount":1}}', { status: 200 }),
+  });
+  assert.equal(result.reason, 'failed');
+  assert.equal(result.pendingCount, 1);
+  assert.equal((await readLibraryFixture(paths)).lessons.length, 1);
+});
+
+test('retries an unverified lesson and clears it only after database confirmation', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'mentor-ai-lesson-queue-'));
+  const paths = await writeFixture(directory);
+  let stored = false;
+  let imports = 0;
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.action === 'verify') {
+      return new Response(JSON.stringify({ data: { ids: stored ? [lesson.id] : [] } }), { status: 200 });
+    }
+    imports += 1;
+    return new Response('{"data":{"importedCount":1}}', { status: 200 });
+  };
+  const first = await synchronizeLessonQueue({ ...paths, fetchImpl, now: () => new Date('2026-09-12T12:00:00Z') });
+  assert.equal(first.reason, 'failed');
+  assert.equal(first.pendingCount, 1);
+  stored = true;
+  const retry = await synchronizeLessonQueue({ ...paths, fetchImpl, now: () => new Date('2026-09-13T12:01:00Z') });
+  assert.equal(retry.reason, 'synchronized');
+  assert.equal(imports, 2);
+  assert.deepEqual((await readLibraryFixture(paths)).lessons, []);
 });
 
 test('keeps lessons queued when an HTTP 200 response is not an import acknowledgement', async () => {
