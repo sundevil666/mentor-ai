@@ -310,7 +310,7 @@
 </template>
 
 <script setup lang="ts">
-import type { GeneratedLesson, LearningActivityTotals } from '@mentor-ai/shared';
+import type { GeneratedLesson, LearningActivityEvent, LearningActivityTotals } from '@mentor-ai/shared';
 import { Dark, Notify } from 'quasar';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { syncPersonalBookCloud } from 'src/services/personal-book-cloud-sync';
@@ -329,7 +329,7 @@ import { recordApplicationTelemetry } from 'src/services/application-telemetry';
 import { readThemePreference, saveThemePreference } from 'src/services/user-preferences';
 import { formatDisplayDateTime } from 'src/services/date-format';
 import { builtInOfflineLessons, cleanupExpiredOfflineLessons, isGeneratedLessonAvailableOffline } from 'src/services/offline-library';
-import { loadLearningActivityTotals, pendingLearningActivityCount, syncLearningActivity } from 'src/services/learning-activity';
+import { loadLearningActivityHistory, loadLearningActivityTotals, pendingLearningActivityCount, syncLearningActivity } from 'src/services/learning-activity';
 import { syncAllContentProgress } from 'src/services/content-progress';
 import { loadAllContentProgress } from 'src/services/content-progress';
 import { loadContentEngagementSummaries, syncContentEngagement } from 'src/services/content-engagement';
@@ -339,7 +339,7 @@ import { syncReaderVocabulary } from 'src/services/reader-vocabulary';
 import { syncApplicationTelemetry } from 'src/services/application-telemetry';
 import { pendingMovieLearningReportCount, syncMovieLearningReports } from 'src/services/movie-learning-reports';
 import { mentorDb } from 'src/services/indexed-db';
-import { calculateLearningProgress } from 'src/services/level-journey';
+import { calculateLevelJourney } from 'src/services/level-journey';
 import {
   downloadGeneratedLessonOffline,
   downloadOfflineMedia,
@@ -395,6 +395,7 @@ const showGoogleSignIn = ref(false);
 const routeTransitionName = ref('route-slide-forward');
 const levelActivity = ref<LearningActivityTotals>({ grammarSeconds: 0, listeningSeconds: 0, speakingSeconds: 0, phrasesSeconds: 0, audioSeconds: 0, readingSeconds: 0, vocabularySeconds: 0, totalSeconds: 0, updatedAt: null });
 const levelTrendNow = ref(new Date());
+const levelActivityHistory = ref<LearningActivityEvent[]>([]);
 const pendingActivityCount = ref(0);
 const pendingReadingTranscriptCount = ref(0);
 const pendingMovieReportCount = ref(0);
@@ -418,7 +419,7 @@ const bulkLessonDownloadTooltip = computed(() => {
   }
   return `Download all ${pendingBulkDownloadCount.value} items for offline use.`;
 });
-const levelTrend = computed(() => calculateLearningProgress(levelActivity.value, appStore.statisticsSnapshots, levelTrendNow.value));
+const levelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelActivityHistory.value, levelTrendNow.value));
 const deferredInstallPrompt = ref<BeforeInstallPromptEvent | null>(null);
 const isPwaInstalled = ref(false);
 const showInstallHelp = ref(false);
@@ -627,7 +628,7 @@ onMounted(async () => {
   if (!appStore.isHydrated) {
     await appStore.hydrate();
   }
-  await refreshLevelActivity();
+  await loadLevelActivity(true);
   await refreshPendingActivityCount();
   await refreshPendingReadingTranscriptCount();
   await refreshPendingMovieReportCount();
@@ -722,7 +723,16 @@ function handleApplicationOnline() {
 function handleApplicationOffline() {
   void recordApplicationTelemetry({ studentId: appStore.studentId, type: 'offline', severity: 'warning' });
 }
-async function refreshLevelActivity() { levelActivity.value = await loadLearningActivityTotals(); }
+async function refreshLevelActivity() { await loadLevelActivity(false); }
+
+async function loadLevelActivity(refreshHistory: boolean) {
+  const [totals, history] = await Promise.all([
+    loadLearningActivityTotals(),
+    loadLearningActivityHistory(refreshHistory).catch(() => loadLearningActivityHistory()),
+  ]);
+  levelActivity.value = totals;
+  levelActivityHistory.value = history;
+}
 async function refreshPendingActivityCount() { pendingActivityCount.value = await pendingLearningActivityCount(); }
 async function refreshPendingReadingTranscriptCount() {
   pendingReadingTranscriptCount.value = await (await mentorDb).count('reading-transcript-outbox');
@@ -842,7 +852,7 @@ async function syncLearningDataNow() {
       ['Film report upload', syncMovieLearningReports()],
     ] as const;
     const results = await Promise.allSettled(operations.map(([, operation]) => operation));
-    await Promise.all([refreshLevelActivity(), refreshPendingActivityCount(), refreshPendingReadingTranscriptCount(), refreshPendingMovieReportCount()]);
+    await Promise.all([loadLevelActivity(true), refreshPendingActivityCount(), refreshPendingReadingTranscriptCount(), refreshPendingMovieReportCount()]);
     const failures = results.flatMap((result, index) => result.status === 'rejected'
       ? [{ operation: operations[index]![0], detail: syncErrorMessage(result.reason) }]
       : []);
