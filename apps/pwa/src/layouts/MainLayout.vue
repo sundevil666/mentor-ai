@@ -111,7 +111,7 @@
           <q-tooltip>{{ bulkLessonDownloadTooltip }}</q-tooltip>
         </q-btn>
         <span class="level-trend header-level-trend">
-          {{ levelTrend.currentLevel }}→{{ levelTrend.nextLevel }} · {{ levelTrend.daysLabel }} · {{ levelTrend.reviewLabel }}
+          {{ levelTrend.label }}
           <q-tooltip>{{ levelTrend.tooltip }}</q-tooltip>
         </span>
         <q-btn class="learning-balance-button" aria-label="Open learning balance" color="primary" flat icon="balance" round :to="{ name: 'learning-balance' }">
@@ -339,7 +339,7 @@ import { syncReaderVocabulary } from 'src/services/reader-vocabulary';
 import { syncApplicationTelemetry } from 'src/services/application-telemetry';
 import { pendingMovieLearningReportCount, syncMovieLearningReports } from 'src/services/movie-learning-reports';
 import { mentorDb } from 'src/services/indexed-db';
-import { calculateLevelJourney } from 'src/services/level-journey';
+import { calculateLearningProgress } from 'src/services/level-journey';
 import {
   downloadGeneratedLessonOffline,
   downloadOfflineMedia,
@@ -418,7 +418,7 @@ const bulkLessonDownloadTooltip = computed(() => {
   }
   return `Download all ${pendingBulkDownloadCount.value} items for offline use.`;
 });
-const levelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelTrendNow.value));
+const levelTrend = computed(() => calculateLearningProgress(levelActivity.value, appStore.statisticsSnapshots, levelTrendNow.value));
 const deferredInstallPrompt = ref<BeforeInstallPromptEvent | null>(null);
 const isPwaInstalled = ref(false);
 const showInstallHelp = ref(false);
