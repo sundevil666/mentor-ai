@@ -879,8 +879,9 @@ body .q-menu {
 .level-progress-dialog {
   color: var(--app-text);
   max-height: min(90dvh, 760px);
+  max-width: calc(100vw - 28px);
   overflow-y: auto;
-  width: min(560px, calc(100vw - 28px));
+  width: min(820px, calc(100vw - 28px));
 }
 
 .level-progress-dialog__heading {
