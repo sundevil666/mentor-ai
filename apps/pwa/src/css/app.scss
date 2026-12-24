@@ -876,7 +876,7 @@ body .q-menu {
 .level-trend:hover { border-color: var(--app-primary); }
 .level-trend:focus-visible { outline: 3px solid var(--app-primary); outline-offset: 2px; }
 
-.level-progress-dialog {
+.q-dialog__inner--minimized > .level-progress-dialog {
   color: var(--app-text);
   max-height: min(90dvh, 760px);
   max-width: calc(100vw - 28px);
