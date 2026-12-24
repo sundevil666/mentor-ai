@@ -325,7 +325,7 @@
             </section>
             <section>
               <h3>Темп практики</h3>
-              <p>{{ levelTrend.paceMinutesPerDay }} мин в календарный день за последние {{ levelTrend.observedDays }} дней. Учитываются уроки, чтение и другая записанная практика; дни без занятий тоже входят в среднее.</p>
+              <p>{{ levelTrend.paceMinutesPerDay }} мин в календарный день за период в {{ levelTrend.observedDays }} календарных дней. Учитываются уроки, чтение и другая записанная практика; дни без занятий тоже входят в среднее.</p>
             </section>
             <section>
               <h3>Фильмы</h3>
@@ -336,7 +336,7 @@
           <section class="level-progress-review" aria-label="Корректировка прогноза">
             <h3>Проверка прогноза с ИИ</h3>
             <p v-if="forecastCalibration">
-              Последняя корректировка: <strong>{{ formatReviewDate(forecastCalibration.reviewedAt) }}</strong>.
+              Последняя корректировка: <strong>{{ formatReviewDate(forecastCalibration.reviewedAt) }}</strong>
               {{ forecastCalibration.reason }}
             </p>
             <p v-else>Персональная исходная точка пока не установлена. Приложение показывает программный прогноз.</p>
