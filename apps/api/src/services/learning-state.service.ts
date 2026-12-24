@@ -12,6 +12,7 @@ import {
   type LearningEvent,
   type LearningActivityEvent,
   type LearningActivityTotals,
+  type LevelForecastCalibration,
   type MovieLearningReport,
   learningActivityKinds,
   type PersonalReadingBookArchive,
@@ -33,6 +34,21 @@ import type { AuthenticatedUser } from './auth.service.js';
 import { aiTeacherService } from './ai-teacher.service.js';
 
 export const learningStateService = {
+  async getLevelForecastCalibration(user?: AuthenticatedUser) {
+    return (await learningStateRepository.readFields(['levelForecastCalibration'], user)).levelForecastCalibration;
+  },
+
+  async saveLevelForecastCalibration(input: unknown, user?: AuthenticatedUser) {
+    const state = await learningStateRepository.readFields(['student', 'levelForecastCalibration'], user);
+    if (!isLevelForecastCalibration(input) || input.studentId !== state.student.id) {
+      throw Object.assign(new Error('Invalid level forecast calibration.'), { statusCode: 400 });
+    }
+    const current = state.levelForecastCalibration;
+    if (current && current.reviewedAt >= input.reviewedAt) return current;
+    await learningStateRepository.writeFields({ levelForecastCalibration: input }, user);
+    return input;
+  },
+
   async getLessonReview(user: AuthenticatedUser) {
     const state = await learningStateRepository.readFields(
       ['exerciseResults', 'acceptedEvents', 'statisticsSnapshots', 'speechResults'], user,
@@ -524,6 +540,22 @@ export const learningStateService = {
     };
   },
 };
+
+function isLevelForecastCalibration(value: unknown): value is LevelForecastCalibration {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Partial<LevelForecastCalibration>;
+  const percent = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 99.9;
+  const days = (n: unknown) => n === null || (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 3650);
+  return typeof item.studentId === 'string' && item.studentId.length < 120
+    && typeof item.reviewedAt === 'string' && Number.isFinite(Date.parse(item.reviewedAt))
+    && Date.parse(item.reviewedAt) <= Date.now() + 60_000
+    && ['A0', 'A1', 'A2', 'B1'].includes(item.currentLevel ?? '')
+    && ['A1', 'A2', 'B1', 'B2'].includes(item.nextLevel ?? '')
+    && percent(item.referenceProgressPercent) && percent(item.correctedProgressPercent)
+    && days(item.referenceDaysRemaining) && days(item.correctedDaysRemaining)
+    && Number.isInteger(item.referenceCheckedExercises) && (item.referenceCheckedExercises ?? -1) >= 0
+    && typeof item.reason === 'string' && item.reason.length <= 500;
+}
 
 export function selectMasteredLessonIds(results: ExerciseResult[]): Set<string> {
   const mastered = new Set(

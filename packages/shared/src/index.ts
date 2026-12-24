@@ -129,6 +129,20 @@ export interface StudentModel {
   updatedAt: string;
 }
 
+/** A reviewed anchor for the header estimate. New activity remains live around it. */
+export interface LevelForecastCalibration {
+  studentId: string;
+  reviewedAt: string;
+  currentLevel: string;
+  nextLevel: string;
+  referenceProgressPercent: number;
+  correctedProgressPercent: number;
+  referenceDaysRemaining: number | null;
+  correctedDaysRemaining: number | null;
+  referenceCheckedExercises: number;
+  reason: string;
+}
+
 export interface ConceptState {
   concept: LearningConcept;
   level: ConceptLevel;

@@ -21,6 +21,7 @@
     "src/services/lesson-session-restoration.ts",
     "src/services/lesson-category-progress.ts",
     "src/services/level-journey.ts",
+    "src/services/level-forecast-review.ts",
     "src/services/lesson-step-navigation.ts",
     "src/services/movie-learning-reports.ts",
     "src/services/movie-learning-report-outbox.ts",

@@ -13,6 +13,7 @@ import {
   type LearningEvent,
   type LearningActivityEvent,
   type LearningActivityTotals,
+  type LevelForecastCalibration,
   type MovieLearningReport,
   type Observation,
   type PersonalReadingBookArchive,
@@ -57,6 +58,7 @@ interface LearningStateRecord {
   readingDeviceSessions: ReadingDeviceSession[];
   learningActivityEvents: LearningActivityEvent[];
   learningActivityTotals: LearningActivityTotals;
+  levelForecastCalibration: LevelForecastCalibration | null;
 }
 
 const demoState: LearningStateRecord = {
@@ -85,6 +87,7 @@ const demoState: LearningStateRecord = {
     grammarSeconds: 0, listeningSeconds: 0, speakingSeconds: 0, phrasesSeconds: 0,
     audioSeconds: 0, readingSeconds: 0, vocabularySeconds: 0, totalSeconds: 0, updatedAt: null,
   },
+  levelForecastCalibration: null,
 };
 
 export const learningStateRepository = {
@@ -615,6 +618,7 @@ function normalizeState(state: Partial<LearningStateRecord>, user?: Authenticate
     readingDeviceSessions: state.readingDeviceSessions ?? [],
     learningActivityEvents: state.learningActivityEvents ?? [],
     learningActivityTotals: { ...defaultState.learningActivityTotals, ...state.learningActivityTotals },
+    levelForecastCalibration: state.levelForecastCalibration ?? null,
   };
 }
 

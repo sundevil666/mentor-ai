@@ -7,6 +7,8 @@ import {
   getLearningActivityTotals,
   getLearningActivityHistory,
   getStudentState,
+  getLevelForecastCalibration,
+  saveLevelForecastCalibration,
   listSessionHandoffs,
   listContentProgress,
   mergeContentProgress,
@@ -31,6 +33,8 @@ learningStateRouter.post('/movie-chat/verify-model', verifyMovieChatModelSelecti
 learningStateRouter.use(requireLearningIdentity);
 
 learningStateRouter.get('/student-state', getStudentState);
+learningStateRouter.get('/level-forecast-calibration', getLevelForecastCalibration);
+learningStateRouter.put('/level-forecast-calibration', saveLevelForecastCalibration);
 learningStateRouter.get('/lessons/current', getCurrentLesson);
 learningStateRouter.post('/lessons/current', getCurrentLesson);
 learningStateRouter.get('/recommendations', getRecommendations);

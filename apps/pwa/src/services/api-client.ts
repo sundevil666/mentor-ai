@@ -9,6 +9,7 @@ import type {
   LearningContext,
   LearningActivityEvent,
   LearningActivityTotals,
+  LevelForecastCalibration,
   LearningActivitySyncResult,
   MovieLearningReport,
   LearningSessionHandoff,
@@ -95,6 +96,20 @@ export async function fetchStudentState(): Promise<StudentStateResponse> {
 
   const body = (await response.json()) as ApiResponse<StudentStateResponse>;
   return body.data;
+}
+
+export async function fetchLevelForecastCalibration(): Promise<LevelForecastCalibration | null> {
+  const response = await fetch(`${apiBaseUrl}/api/level-forecast-calibration`, { headers: authHeaders(), cache: 'no-store' });
+  if (!response.ok) await throwApiError(response, 'Could not load forecast calibration.');
+  return ((await response.json()) as ApiResponse<LevelForecastCalibration | null>).data;
+}
+
+export async function saveLevelForecastCalibration(calibration: LevelForecastCalibration): Promise<LevelForecastCalibration> {
+  const response = await fetch(`${apiBaseUrl}/api/level-forecast-calibration`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(calibration),
+  });
+  if (!response.ok) await throwApiError(response, 'Could not save forecast calibration.');
+  return ((await response.json()) as ApiResponse<LevelForecastCalibration>).data;
 }
 
 export async function fetchCloudLessonReview(): Promise<unknown> {

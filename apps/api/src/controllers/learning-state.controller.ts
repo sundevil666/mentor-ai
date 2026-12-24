@@ -6,6 +6,9 @@ import { createMovieChatReply, verifyMovieChatModel, type MovieChatMessage } fro
 
 export const getStudentState: RequestHandler = sendData((req) => learningStateService.getStudentState(req.authUser));
 
+export const getLevelForecastCalibration: RequestHandler = sendData((req) => learningStateService.getLevelForecastCalibration(req.authUser));
+export const saveLevelForecastCalibration: RequestHandler = sendData((req) => learningStateService.saveLevelForecastCalibration(req.body, req.authUser));
+
 export const getCurrentLesson: RequestHandler = sendData((req) =>
   learningStateService.getCurrentLesson(
     req.body?.context as LearningContext | undefined,

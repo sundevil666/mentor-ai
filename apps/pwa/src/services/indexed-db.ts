@@ -1,7 +1,10 @@
 import { openDB } from 'idb';
 
-export const mentorDb = openDB('mentor-ai', 20, {
+export const mentorDb = openDB('mentor-ai', 21, {
   upgrade(db, oldVersion) {
+    if (!db.objectStoreNames.contains('level-forecast-calibration')) {
+      db.createObjectStore('level-forecast-calibration', { keyPath: 'studentId' });
+    }
     if (!db.objectStoreNames.contains('book-reading-analytics')) {
       db.createObjectStore('book-reading-analytics', { keyPath: 'id' });
     }

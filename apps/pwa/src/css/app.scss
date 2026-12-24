@@ -902,6 +902,19 @@ body .q-menu {
 .level-progress-dialog__details h3 { font-size: 1.13rem; line-height: 1.35; margin: 0 0 5px; }
 .level-progress-dialog__details p, .level-progress-dialog__note { font-size: 1.08rem; line-height: 1.55; margin: 0; }
 .level-progress-dialog__note { border-top: 1px solid var(--app-border); color: var(--app-muted-strong); margin-top: 20px; padding-top: 16px; }
+.level-progress-review { border-top: 1px solid var(--app-border); display: grid; gap: 12px; margin-top: 22px; padding-top: 20px; }
+.level-progress-review h3 { font-size: 1.25rem; line-height: 1.3; margin: 0; }
+.level-progress-review p { font-size: 1.05rem; line-height: 1.5; margin: 0; }
+.level-progress-review__status { border-radius: var(--app-radius-sm); font-weight: 800; padding: 10px 12px; }
+.level-progress-review__status--good { background: #d8f6df; color: #155b2b; }
+.level-progress-review__status--due { background: #fff1bd; color: #715000; }
+.level-progress-review__status--urgent { background: #ffe0dd; color: #922b22; }
+.level-progress-review__copy { align-items: center; border: 2px solid currentColor; border-radius: var(--app-radius-sm); cursor: pointer; display: inline-flex; font-size: 1.08rem; font-weight: 800; gap: 8px; justify-content: center; min-height: 52px; padding: 10px 14px; }
+.level-progress-review__copy--good { background: #217644; color: white; }
+.level-progress-review__copy--due { background: #ffd86a; color: #442d00; }
+.level-progress-review__copy--urgent { background: #d6382b; color: white; }
+.level-progress-review__copy:focus-visible { outline: 3px solid var(--app-primary); outline-offset: 3px; }
+.level-progress-review__error { color: #b42318; font-weight: 700; }
 
 .learning-overview {
   display: grid;

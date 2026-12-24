@@ -333,6 +333,25 @@
             </section>
           </div>
           <p class="level-progress-dialog__note">Уровни и срок — приблизительная оценка приложения, а не результат официального теста CEFR. Процент может меняться после проверки заданий и новой практики.</p>
+          <section class="level-progress-review" aria-label="Корректировка прогноза">
+            <h3>Проверка прогноза с ИИ</h3>
+            <p v-if="forecastCalibration">
+              Последняя корректировка: <strong>{{ formatReviewDate(forecastCalibration.reviewedAt) }}</strong>.
+              {{ forecastCalibration.reason }}
+            </p>
+            <p v-else>Персональная исходная точка пока не установлена. Приложение показывает программный прогноз.</p>
+            <p class="level-progress-review__status" :class="`level-progress-review__status--${forecastReviewState}`">
+              {{ forecastReviewState === 'good' ? 'Проверка пока не нужна' : forecastReviewState === 'due'
+                ? 'Желательно проверить прогноз' : 'Пора проверить прогноз' }}
+            </p>
+            <button type="button" class="level-progress-review__copy" :class="`level-progress-review__copy--${forecastReviewState}`" @click="copyForecastReviewPrompt">
+              <q-icon name="content_copy" size="22px" /> Скопировать запрос для ИИ
+            </button>
+            <p>Отправьте запрос ИИ, затем вставьте его ответ сюда. Дата обновится после применения ответа, а расчет продолжит меняться от новых занятий.</p>
+            <q-input v-model="forecastReviewReply" outlined type="textarea" autogrow label="Ответ ИИ в формате JSON" />
+            <p v-if="forecastReviewError" class="level-progress-review__error" role="alert">{{ forecastReviewError }}</p>
+            <q-btn color="primary" no-caps label="Применить корректировку" :disable="!forecastReviewReply.trim()" :loading="savingForecastReview" @click="applyForecastReviewReply" />
+          </section>
         </q-card-section>
       </q-card>
     </q-dialog>
@@ -357,7 +376,7 @@
 </template>
 
 <script setup lang="ts">
-import type { GeneratedLesson, LearningActivityEvent, LearningActivityTotals, MovieLearningReport } from '@mentor-ai/shared';
+import type { GeneratedLesson, LearningActivityEvent, LearningActivityTotals, LevelForecastCalibration, MovieLearningReport } from '@mentor-ai/shared';
 import { Dark, Notify } from 'quasar';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { syncPersonalBookCloud } from 'src/services/personal-book-cloud-sync';
@@ -387,6 +406,8 @@ import { syncApplicationTelemetry } from 'src/services/application-telemetry';
 import { loadMovieLearningReports, pendingMovieLearningReportCount, syncMovieLearningReports } from 'src/services/movie-learning-reports';
 import { mentorDb } from 'src/services/indexed-db';
 import { calculateLevelJourney } from 'src/services/level-journey';
+import { applyForecastCalibration, buildForecastReviewPrompt, forecastReviewStatus, parseForecastReviewReply } from 'src/services/level-forecast-review';
+import { loadForecastCalibration, storeForecastCalibration } from 'src/services/level-forecast-calibration';
 import {
   downloadGeneratedLessonOffline,
   downloadOfflineMedia,
@@ -440,6 +461,10 @@ const googleClientId = ref<string | null>(null);
 const googleSignInButton = ref<HTMLElement | null>(null);
 const showGoogleSignIn = ref(false);
 const showLevelProgress = ref(false);
+const forecastCalibration = ref<LevelForecastCalibration | null>(null);
+const forecastReviewReply = ref('');
+const forecastReviewError = ref('');
+const savingForecastReview = ref(false);
 const routeTransitionName = ref('route-slide-forward');
 const levelActivity = ref<LearningActivityTotals>({ grammarSeconds: 0, listeningSeconds: 0, speakingSeconds: 0, phrasesSeconds: 0, audioSeconds: 0, readingSeconds: 0, vocabularySeconds: 0, totalSeconds: 0, updatedAt: null });
 const levelTrendNow = ref(new Date());
@@ -468,7 +493,9 @@ const bulkLessonDownloadTooltip = computed(() => {
   }
   return `Download all ${pendingBulkDownloadCount.value} items for offline use.`;
 });
-const levelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelActivityHistory.value, levelTrendNow.value, levelMovieReports.value));
+const rawLevelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelActivityHistory.value, levelTrendNow.value, levelMovieReports.value));
+const levelTrend = computed(() => applyForecastCalibration(rawLevelTrend.value, forecastCalibration.value));
+const forecastReviewState = computed(() => forecastReviewStatus(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value));
 const deferredInstallPrompt = ref<BeforeInstallPromptEvent | null>(null);
 const isPwaInstalled = ref(false);
 const showInstallHelp = ref(false);
@@ -681,6 +708,7 @@ onMounted(async () => {
   await refreshPendingActivityCount();
   await refreshPendingReadingTranscriptCount();
   await refreshPendingMovieReportCount();
+  await refreshForecastCalibration();
   await refreshPendingBulkLessonDownloads();
   await recordApplicationTelemetry({ studentId: appStore.studentId, type: 'app-opened', route: String(route.name ?? 'unknown') });
 });
@@ -712,6 +740,7 @@ watch(() => route.name, (name, previous) => {
   if (!name || name === previous || !appStore.isHydrated) return;
   void recordApplicationTelemetry({ studentId: appStore.studentId, type: 'route-viewed', route: String(name) });
 });
+watch(() => appStore.studentId, () => { void refreshForecastCalibration(); });
 
 async function checkOfflineLessons(showResult: boolean) {
   try {
@@ -789,6 +818,47 @@ async function refreshPendingReadingTranscriptCount() {
 async function refreshPendingMovieReportCount() {
   pendingMovieReportCount.value = await pendingMovieLearningReportCount();
   levelMovieReports.value = (await loadMovieLearningReports()).filter((report) => report.studentId === appStore.studentId);
+}
+async function refreshForecastCalibration() {
+  forecastCalibration.value = await loadForecastCalibration(appStore.studentId);
+}
+function formatReviewDate(value: string) {
+  return new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long' }).format(new Date(value));
+}
+
+async function copyForecastReviewPrompt() {
+  try {
+    await navigator.clipboard.writeText(buildForecastReviewPrompt(rawLevelTrend.value, levelTrend.value,
+      appStore.studentModel, levelActivity.value, forecastCalibration.value, levelTrendNow.value));
+    Notify.create({ type: 'positive', message: 'Запрос для ИИ скопирован. Вставьте ответ ниже.' });
+  } catch {
+    Notify.create({ type: 'negative', message: 'Не удалось скопировать запрос. Проверьте доступ к буферу обмена.' });
+  }
+}
+
+async function applyForecastReviewReply() {
+  forecastReviewError.value = '';
+  try {
+    const reply = parseForecastReviewReply(forecastReviewReply.value);
+    savingForecastReview.value = true;
+    const raw = rawLevelTrend.value;
+    const calibration: LevelForecastCalibration = {
+      studentId: appStore.studentId, reviewedAt: new Date().toISOString(),
+      currentLevel: raw.currentLevel, nextLevel: raw.nextLevel,
+      referenceProgressPercent: raw.progressPercent, correctedProgressPercent: reply.progressPercent,
+      referenceDaysRemaining: raw.daysRemaining, correctedDaysRemaining: reply.daysRemaining,
+      referenceCheckedExercises: raw.checkedExercises, reason: reply.reason,
+    };
+    const result = await storeForecastCalibration(calibration);
+    forecastCalibration.value = result.saved;
+    forecastReviewReply.value = '';
+    Notify.create({ type: result.synced ? 'positive' : 'warning', message: result.synced
+      ? 'Корректировка сохранена и синхронизирована.' : 'Корректировка сохранена на этом устройстве. Синхронизация повторится позже.' });
+  } catch (error) {
+    forecastReviewError.value = error instanceof Error ? error.message : 'Не удалось применить корректировку.';
+  } finally {
+    savingForecastReview.value = false;
+  }
 }
 function handleLessonEngagementChange() {
   void refreshPendingBulkLessonDownloads();
