@@ -676,6 +676,8 @@ export interface StatisticsSnapshot {
   averageResponseTimeMs: number;
   attempts: number;
   completedExercises: number;
+  independentCorrectExercises?: number;
+  independentlyAttemptedExercises?: number;
   audioReplays: number;
   speechAttempts: number;
   pronunciationIssueCount: number;
@@ -2339,10 +2341,13 @@ function updateSkillState(
   }
 
   const correct = skillResults.filter((result) => result.correct).length / skillResults.length;
+  const independentCorrect = skillResults.filter((result) =>
+    result.correct && result.hintCount === 0 && result.attempts <= 1,
+  ).length / skillResults.length;
   const averageResponseTime =
     skillResults.reduce((sum, result) => sum + result.responseTimeMs, 0) / skillResults.length;
-  const speedAdjustment = averageResponseTime > 10000 ? -0.04 : 0.03;
-  const scoreAdjustment = correct >= 0.8 ? 0.07 : -0.05;
+  const speedAdjustment = independentCorrect >= 0.8 ? (averageResponseTime > 10000 ? -0.04 : 0.03) : 0;
+  const scoreAdjustment = independentCorrect >= 0.8 ? 0.07 : correct >= 0.8 ? 0 : -0.05;
 
   return {
     score: {
@@ -2350,7 +2355,7 @@ function updateSkillState(
       confidence: clamp(current.score.confidence + 0.12),
     },
     confidence: {
-      value: clamp(current.confidence.value + (correct >= 0.8 ? 0.04 : -0.03)),
+      value: clamp(current.confidence.value + (independentCorrect >= 0.8 ? 0.04 : correct >= 0.8 ? 0 : -0.03)),
       confidence: clamp(current.confidence.confidence + 0.1),
     },
     evidenceCount: current.evidenceCount + skillResults.length,

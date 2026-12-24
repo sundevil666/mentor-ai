@@ -1092,6 +1092,8 @@ export const useAppStore = defineStore('app', {
         averageResponseTimeMs: completed.length === 0 ? 0 : Math.round(responseTime / completed.length),
         attempts: completed.reduce((sum, result) => sum + result.attempts, 0),
         completedExercises: completed.length,
+        independentCorrectExercises: completed.filter((result) => result.correct && result.hintCount === 0 && result.attempts <= 1).length,
+        independentlyAttemptedExercises: completed.filter((result) => result.hintCount === 0).length,
         audioReplays: sourceSession.events.filter((event) => event.type === 'audio-replayed').length,
         speechAttempts: sourceSession.events.filter((event) => event.type === 'speech-attempted').length,
         pronunciationIssueCount: pronunciationIssues.length,

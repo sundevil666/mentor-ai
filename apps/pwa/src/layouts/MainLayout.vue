@@ -310,7 +310,7 @@
 </template>
 
 <script setup lang="ts">
-import type { GeneratedLesson, LearningActivityEvent, LearningActivityTotals } from '@mentor-ai/shared';
+import type { GeneratedLesson, LearningActivityEvent, LearningActivityTotals, MovieLearningReport } from '@mentor-ai/shared';
 import { Dark, Notify } from 'quasar';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { syncPersonalBookCloud } from 'src/services/personal-book-cloud-sync';
@@ -337,7 +337,7 @@ import { syncReadingTranscripts } from 'src/services/reading-transcript-outbox';
 import { syncReadingPageSpeech } from 'src/services/reading-page-speech-outbox';
 import { syncReaderVocabulary } from 'src/services/reader-vocabulary';
 import { syncApplicationTelemetry } from 'src/services/application-telemetry';
-import { pendingMovieLearningReportCount, syncMovieLearningReports } from 'src/services/movie-learning-reports';
+import { loadMovieLearningReports, pendingMovieLearningReportCount, syncMovieLearningReports } from 'src/services/movie-learning-reports';
 import { mentorDb } from 'src/services/indexed-db';
 import { calculateLevelJourney } from 'src/services/level-journey';
 import {
@@ -396,6 +396,7 @@ const routeTransitionName = ref('route-slide-forward');
 const levelActivity = ref<LearningActivityTotals>({ grammarSeconds: 0, listeningSeconds: 0, speakingSeconds: 0, phrasesSeconds: 0, audioSeconds: 0, readingSeconds: 0, vocabularySeconds: 0, totalSeconds: 0, updatedAt: null });
 const levelTrendNow = ref(new Date());
 const levelActivityHistory = ref<LearningActivityEvent[]>([]);
+const levelMovieReports = ref<MovieLearningReport[]>([]);
 const pendingActivityCount = ref(0);
 const pendingReadingTranscriptCount = ref(0);
 const pendingMovieReportCount = ref(0);
@@ -419,7 +420,7 @@ const bulkLessonDownloadTooltip = computed(() => {
   }
   return `Download all ${pendingBulkDownloadCount.value} items for offline use.`;
 });
-const levelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelActivityHistory.value, levelTrendNow.value));
+const levelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelActivityHistory.value, levelTrendNow.value, levelMovieReports.value));
 const deferredInstallPrompt = ref<BeforeInstallPromptEvent | null>(null);
 const isPwaInstalled = ref(false);
 const showInstallHelp = ref(false);
@@ -739,6 +740,7 @@ async function refreshPendingReadingTranscriptCount() {
 }
 async function refreshPendingMovieReportCount() {
   pendingMovieReportCount.value = await pendingMovieLearningReportCount();
+  levelMovieReports.value = (await loadMovieLearningReports()).filter((report) => report.studentId === appStore.studentId);
 }
 function handleLessonEngagementChange() {
   void refreshPendingBulkLessonDownloads();

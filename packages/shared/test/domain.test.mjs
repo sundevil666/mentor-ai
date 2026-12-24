@@ -37,6 +37,19 @@ describe('shared domain helpers', () => {
     reviewUrgency: 'none',
   };
 
+  it('raises skill score for independent answers but not revealed answers', () => {
+    const base = {
+      id: 'result-one', studentId: 'student', sessionId: 'session', lessonId: 'lesson',
+      exerciseId: 'exercise', exerciseType: 'vocabulary-recall', targetSkill: 'vocabulary',
+      ...conceptFields, correct: true, attempts: 1, responseTimeMs: 3000,
+      completionState: 'completed', evidenceEventIds: [], completedAt: '2026-06-28T08:01:00.000Z',
+    };
+    const independent = updateStudentModelFromResults(initialStudentModel, [base], '2026-06-28T08:02:00.000Z');
+    const assisted = updateStudentModelFromResults(initialStudentModel, [{ ...base, hintCount: 1 }], '2026-06-28T08:02:00.000Z');
+    assert.ok(independent.vocabulary.score.value > initialStudentModel.vocabulary.score.value);
+    assert.equal(assisted.vocabulary.score.value, initialStudentModel.vocabulary.score.value);
+  });
+
   it('creates stable evidence ids from student, session, and event identity', () => {
     assert.equal(
       createEvidenceId({
