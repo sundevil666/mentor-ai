@@ -569,16 +569,6 @@
           </section>
           <div id="reader-lookup-sidebar" class="personal-reader__sidebar-lookup" />
           <div class="personal-reader__sidebar-navigation">
-            <q-select
-              dense
-              emit-value
-              map-options
-              outlined
-              label="Chapter / part"
-              :model-value="currentBookChapterIndex"
-              :options="bookPageOptions"
-              @update:model-value="goToBookChapter"
-            />
             <nav class="personal-reader__sidebar-page-row" aria-label="Book navigation">
               <q-btn aria-label="Previous part" color="primary" dense icon="arrow_back" round size="sm" unelevated :disable="currentBookPageIndex === 0" @click="goToBookPage(currentBookPageIndex - 1)" />
               <span :aria-label="`Current page ${currentBookPageIndex + 1}`">{{ currentBookPageIndex + 1 }}</span>
@@ -982,10 +972,6 @@ function resolveBookChapterIndex(pageIndex: number) {
 }
 const currentBookChapterIndex = computed(() => selectedBookChapterIndex.value);
 const readerLookupKind = computed(() => /\s/.test(selectedReaderText.value) ? 'phrase' : 'word');
-const bookPageOptions = computed(() => selectedBookPages.value.map((page, index) => ({
-  label: formatBookPartLabel(index, selectedBookChapters.value.find((chapter) => chapter.id === page.chapterId)?.title),
-  value: index,
-})));
 const dailyReadingWords = computed(() => dailyWordsRead(dailyReadingProgress.value));
 const readingForecastToday = ref(new Date());
 const dailyReadingTarget = computed(() => dailyReadingTargetWords(dailyReadingProgress.value));
@@ -1580,15 +1566,6 @@ function goToBookPage(pageIndex: number | null, smooth = true) {
   activeReaderWordIndexes.value = new Set();
   void persistReaderNavigationProgress();
   void readingActivityTimer.checkpoint();
-}
-async function goToBookChapter(chapterIndex: number | null) {
-  if (chapterIndex === null || !Number.isInteger(chapterIndex) || chapterIndex < 0 || chapterIndex >= selectedBookPages.value.length) return;
-  selectedBookChapterIndex.value = chapterIndex;
-  persistBookProgress();
-  await repaginateReader({ legacyChapterIndex: chapterIndex });
-  persistBookProgress();
-  await persistReaderNavigationProgress(getReaderChapterWordAnchor(chapterIndex));
-  markReadingDevicePositionChanged();
 }
 function getChapterTitle(chapterId?: string) {
   return selectedBookChapters.value.find((chapter) => chapter.id === chapterId)?.title;
