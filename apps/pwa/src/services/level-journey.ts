@@ -11,8 +11,13 @@ export interface LevelJourney {
   nextLevel: string;
   progressPercent: number;
   daysRemaining: number | null;
+  paceMinutesPerDay: number;
+  observedDays: number;
+  independentCorrect: number;
+  independentlyAttempted: number;
+  checkedExercises: number;
+  movieReportCount: number;
   label: string;
-  tooltip: string;
 }
 
 /** A calibrated-to-this-app estimate, not a certified CEFR assessment. */
@@ -85,16 +90,19 @@ export function calculateLevelJourney(
   const isInactive = now.getTime() - lastActivity > inactiveAfterDays * dayMs;
   const remainingHours = Math.max(0, stage.guidedHours * (1 - progress));
   const daysRemaining = isInactive || hoursPerDay < 0.05 ? null : Math.max(1, Math.ceil(remainingHours / hoursPerDay));
-  const paceText = `${Math.round(hoursPerDay * 60)} min per calendar day over ${observedDays} days`;
+  const paceMinutesPerDay = Math.round(hoursPerDay * 60);
   return {
     currentLevel: stage.currentLevel,
     nextLevel: stage.nextLevel,
     progressPercent,
     daysRemaining,
+    paceMinutesPerDay,
+    observedDays,
+    independentCorrect,
+    independentlyAttempted,
+    checkedExercises,
+    movieReportCount: validMovies.length,
     label: `${stage.currentLevel}→${stage.nextLevel} · ${daysRemaining === null ? 'pace paused' : `~${daysRemaining}d`} · ${progressPercent}%`,
-    tooltip: `${progressPercent}% estimated progress from ${stage.currentLevel} to ${stage.nextLevel}. ${daysRemaining === null
-      ? 'No dependable recent pace.'
-      : `About ${daysRemaining} days at your observed pace (${paceText}).`} Skill scores come from checked lessons; ${checkedExercises > 0 ? `${independentCorrect} of ${checkedExercises} recent exercises were correct on the first attempt without hints; ${independentlyAttempted} had no hints.` : 'Independent-answer evidence is not yet available.'} Reading and other timed practice count. ${validMovies.length} film reports add a small 30-minute practice credit each, not a comprehension score. Level boundaries and required hours are app estimates, not a certified CEFR assessment.`,
   };
 }
 

@@ -110,10 +110,15 @@
           </q-badge>
           <q-tooltip>{{ bulkLessonDownloadTooltip }}</q-tooltip>
         </q-btn>
-        <span class="level-trend header-level-trend">
+        <button
+          class="level-trend header-level-trend"
+          type="button"
+          :aria-label="`Открыть подробности прогресса: ${levelTrend.label}`"
+          @click="showLevelProgress = true"
+        >
           {{ levelTrend.label }}
-          <q-tooltip>{{ levelTrend.tooltip }}</q-tooltip>
-        </span>
+          <q-tooltip>Открыть подробности прогресса</q-tooltip>
+        </button>
         <q-btn class="learning-balance-button" aria-label="Open learning balance" color="primary" flat icon="balance" round :to="{ name: 'learning-balance' }">
           <q-tooltip>Learning balance</q-tooltip>
         </q-btn>
@@ -290,6 +295,48 @@
       </template>
     </nav>
 
+    <q-dialog v-model="showLevelProgress">
+      <q-card class="level-progress-dialog" role="dialog" aria-labelledby="level-progress-title" aria-describedby="level-progress-description">
+        <q-card-section class="level-progress-dialog__heading">
+          <div>
+            <p class="level-progress-dialog__eyebrow">Прогноз обучения</p>
+            <h2 id="level-progress-title">От {{ levelTrend.currentLevel }} до {{ levelTrend.nextLevel }}</h2>
+          </div>
+          <q-btn v-close-popup flat round icon="close" aria-label="Закрыть" />
+        </q-card-section>
+        <q-card-section class="level-progress-dialog__body">
+          <div class="level-progress-dialog__numbers">
+            <div><strong>{{ levelTrend.progressPercent }}%</strong><span>примерный прогресс</span></div>
+            <div><strong>{{ levelTrend.daysRemaining === null ? '—' : `≈ ${levelTrend.daysRemaining}` }}</strong><span>дней до следующего этапа</span></div>
+          </div>
+          <p id="level-progress-description" class="level-progress-dialog__lead">
+            {{ levelTrend.daysRemaining === null
+              ? 'Пока недостаточно недавней практики, чтобы оценить срок.'
+              : `Если сохранять нынешний темп, до следующего этапа около ${levelTrend.daysRemaining} дней.` }}
+          </p>
+          <div class="level-progress-dialog__details">
+            <section>
+              <h3>Проверенные задания</h3>
+              <p v-if="levelTrend.checkedExercises > 0">
+                {{ levelTrend.independentCorrect }} из {{ levelTrend.checkedExercises }} выполнены верно с первой попытки без подсказки.
+                Всего без подсказки выполнено {{ levelTrend.independentlyAttempted }}.
+              </p>
+              <p v-else>Для старых уроков отдельного счётчика самостоятельных ответов нет. Новые результаты учитываются автоматически.</p>
+            </section>
+            <section>
+              <h3>Темп практики</h3>
+              <p>{{ levelTrend.paceMinutesPerDay }} мин в календарный день за последние {{ levelTrend.observedDays }} дней. Учитываются уроки, чтение и другая записанная практика; дни без занятий тоже входят в среднее.</p>
+            </section>
+            <section>
+              <h3>Фильмы</h3>
+              <p>Сохранено отчётов: {{ levelTrend.movieReportCount }}. Каждый даёт небольшой условный вклад в практику — 30 минут. Сам просмотр не подтверждает понимание.</p>
+            </section>
+          </div>
+          <p class="level-progress-dialog__note">Уровни и срок — приблизительная оценка приложения, а не результат официального теста CEFR. Процент может меняться после проверки заданий и новой практики.</p>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
+
     <q-dialog v-model="showGoogleSignIn">
       <q-card class="google-sign-in-dialog">
         <q-card-section>
@@ -392,6 +439,7 @@ const isDarkTheme = ref(false);
 const googleClientId = ref<string | null>(null);
 const googleSignInButton = ref<HTMLElement | null>(null);
 const showGoogleSignIn = ref(false);
+const showLevelProgress = ref(false);
 const routeTransitionName = ref('route-slide-forward');
 const levelActivity = ref<LearningActivityTotals>({ grammarSeconds: 0, listeningSeconds: 0, speakingSeconds: 0, phrasesSeconds: 0, audioSeconds: 0, readingSeconds: 0, vocabularySeconds: 0, totalSeconds: 0, updatedAt: null });
 const levelTrendNow = ref(new Date());

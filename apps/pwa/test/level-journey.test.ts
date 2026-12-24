@@ -56,7 +56,7 @@ describe('level journey forecast', () => {
     const after = calculateLevelJourney(initialStudentModel, emptyActivity, [], [], now, [movie('film', 0)]);
     assert.ok(after.progressPercent > before.progressPercent);
     assert.ok(after.daysRemaining !== null);
-    assert.match(after.tooltip, /30-minute practice credit/);
+    assert.equal(after.movieReportCount, 1);
   });
 
   it('uses independent first-attempt answers as a bounded pace signal', () => {

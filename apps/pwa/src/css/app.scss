@@ -859,17 +859,49 @@ body .q-menu {
 }
 
 .level-trend {
+  appearance: none;
   align-items: center;
   background: var(--app-surface);
   border: 1px solid var(--app-border);
   border-radius: var(--app-radius-sm);
   color: var(--app-text);
+  cursor: pointer;
   display: inline-flex;
   font-weight: 700;
   gap: 3px;
   min-height: 30px;
   padding: 4px 9px;
 }
+
+.level-trend:hover { border-color: var(--app-primary); }
+.level-trend:focus-visible { outline: 3px solid var(--app-primary); outline-offset: 2px; }
+
+.level-progress-dialog {
+  color: var(--app-text);
+  max-height: min(90dvh, 760px);
+  overflow-y: auto;
+  width: min(560px, calc(100vw - 28px));
+}
+
+.level-progress-dialog__heading {
+  align-items: flex-start;
+  display: flex;
+  justify-content: space-between;
+  padding: 24px 24px 8px;
+}
+
+.level-progress-dialog__heading h2 { font-size: clamp(1.45rem, 5vw, 1.85rem); line-height: 1.2; margin: 0; }
+.level-progress-dialog__eyebrow { color: var(--app-muted-strong); font-size: 1rem; font-weight: 700; margin: 0 0 6px; }
+.level-progress-dialog__body { padding: 12px 24px 26px; }
+.level-progress-dialog__numbers { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.level-progress-dialog__numbers > div { background: color-mix(in srgb, var(--app-primary) 9%, var(--app-surface)); border-radius: var(--app-radius-sm); display: grid; gap: 4px; padding: 16px; }
+.level-progress-dialog__numbers strong { color: var(--app-primary); font-size: clamp(1.7rem, 6vw, 2.3rem); line-height: 1.1; }
+.level-progress-dialog__numbers span { font-size: 1rem; line-height: 1.35; }
+.level-progress-dialog__lead { font-size: 1.12rem; font-weight: 600; line-height: 1.5; margin: 20px 0; }
+.level-progress-dialog__details { display: grid; gap: 18px; }
+.level-progress-dialog__details h3 { font-size: 1.13rem; line-height: 1.35; margin: 0 0 5px; }
+.level-progress-dialog__details p, .level-progress-dialog__note { font-size: 1.08rem; line-height: 1.55; margin: 0; }
+.level-progress-dialog__note { border-top: 1px solid var(--app-border); color: var(--app-muted-strong); margin-top: 20px; padding-top: 16px; }
 
 .learning-overview {
   display: grid;
@@ -4408,6 +4440,7 @@ body.body--dark .personal-reader__lookup-error {
   }
 
   .app-header .q-toolbar {
+    flex-wrap: wrap;
     gap: 2px;
     min-height: calc(54px + env(safe-area-inset-top));
     padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0
@@ -4442,7 +4475,13 @@ body.body--dark .personal-reader__lookup-error {
   }
 
   .app-header .header-level-trend {
-    display: none;
+    flex: 1 0 100%;
+    font-size: 0.95rem;
+    justify-content: center;
+    margin: 0 0 5px;
+    min-height: 36px;
+    order: 10;
+    white-space: normal;
   }
 
   .learning-balance-page { padding: 18px 14px calc(104px + env(safe-area-inset-bottom)); }
