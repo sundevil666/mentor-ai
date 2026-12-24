@@ -13,6 +13,10 @@
       "dest": "/api/synchronization?action=activity-history"
     },
     {
+      "src": "^/api/level-forecast-calibration$",
+      "dest": "/api/synchronization?action=level-forecast-calibration"
+    },
+    {
       "src": "^/api/reader/(lookup|usage|phonetic|book-analytics)$",
       "dest": "/api/reader?action=$1"
     },
