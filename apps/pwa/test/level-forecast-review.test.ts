@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { initialStudentModel, type LearningActivityEvent, type LevelForecastCalibration } from '@mentor-ai/shared';
 import type { LevelJourney } from '../src/services/level-journey.js';
-import { applyForecastCalibration, buildForecastReviewPrompt, forecastReviewStatus, parseForecastReviewReply } from '../src/services/level-forecast-review.js';
+import { applyForecastCalibration, buildForecastCheckpointPrompt, buildForecastReviewPrompt, forecastCheckpointStatus, forecastReviewStatus, parseForecastReviewReply } from '../src/services/level-forecast-review.js';
 
 const raw: LevelJourney = { currentLevel: 'A2', nextLevel: 'B1', progressPercent: 50, daysRemaining: 200,
   paceMinutesPerDay: 30, recordedMinutesPerDay: 20, movieCreditMinutesPerDay: 10,
@@ -71,10 +71,31 @@ describe('forecast review', () => {
       { currentLevel: 'A1', nextLevel: 'A2' }), 'urgent');
   });
 
+  it('offers a mini test at the checkpoint or earlier with strong independent evidence', () => {
+    const date = new Date('2026-12-05T12:00:00Z');
+    assert.equal(forecastCheckpointStatus(raw, { ...raw, progressPercent: 74.9 }, calibration, date), 'none');
+    assert.equal(forecastCheckpointStatus(raw, { ...raw, progressPercent: 75 }, calibration, date), 'mini-test');
+    assert.equal(forecastCheckpointStatus({ ...raw, checkedExercises: 50, independentCorrect: 32 },
+      { ...raw, progressPercent: 65 }, calibration, date), 'mini-test');
+  });
+
+  it('remembers the mini test decision and avoids immediately proposing it again', () => {
+    const date = new Date('2026-12-05T12:00:00Z');
+    const reviewed = { ...calibration, checkpointAt: date.toISOString(), checkpointProgressPercent: 75,
+      checkpointDecision: 'continue-practice' as const };
+    assert.equal(forecastCheckpointStatus(raw, { ...raw, progressPercent: 75 }, reviewed, date), 'none');
+    assert.equal(forecastCheckpointStatus(raw, { ...raw, progressPercent: 85 }, reviewed, date), 'mini-test');
+    assert.equal(forecastCheckpointStatus(raw, { ...raw, progressPercent: 75 },
+      { ...reviewed, checkpointDecision: 'full-exam' }, date), 'full-exam');
+  });
+
   it('accepts a bounded JSON correction and rejects invalid values', () => {
     assert.deepEqual(parseForecastReviewReply('```json\n{"progressPercent":42,"daysRemaining":240,"reason":"Проверил задания"}\n```'),
       { progressPercent: 42, daysRemaining: 240, reason: 'Проверил задания' });
     assert.throws(() => parseForecastReviewReply('{"progressPercent":-5,"daysRemaining":240,"reason":"x"}'));
+    assert.equal(parseForecastReviewReply('{"progressPercent":75,"daysRemaining":80,"reason":"Проверил", "checkpointDecision":"full-exam"}')
+      .checkpointDecision, 'full-exam');
+    assert.throws(() => parseForecastReviewReply('{"progressPercent":75,"daysRemaining":80,"reason":"Проверил", "checkpointDecision":"passed"}'));
   });
 
   it('copies aggregate evidence and an explicit reply format without learner answers', () => {
@@ -86,5 +107,11 @@ describe('forecast review', () => {
     assert.match(prompt, /"reading": 0.5/);
     assert.match(prompt, /"progressPercent"/);
     assert.doesNotMatch(prompt, /sessionToken|heardText|responseText/);
+    const miniPrompt = buildForecastCheckpointPrompt('mini-test', raw, { ...raw, progressPercent: 75 },
+      initialStudentModel, activity, calibration, new Date('2026-12-05T12:00:00Z'));
+    assert.match(miniPrompt, /мини-тест/);
+    assert.match(miniPrompt, /checkpointDecision/);
+    assert.match(miniPrompt, /аудио/);
+    assert.doesNotMatch(miniPrompt, /sessionToken|heardText|responseText/);
   });
 });

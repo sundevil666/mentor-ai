@@ -141,6 +141,9 @@ export interface LevelForecastCalibration {
   correctedDaysRemaining: number | null;
   referenceCheckedExercises: number;
   reason: string;
+  checkpointAt?: string;
+  checkpointProgressPercent?: number;
+  checkpointDecision?: 'full-exam' | 'adjust-plan' | 'continue-practice';
 }
 
 export interface ConceptState {

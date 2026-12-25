@@ -875,6 +875,7 @@ body .q-menu {
 
 .level-trend:hover { border-color: var(--app-primary); }
 .level-trend:focus-visible { outline: 3px solid var(--app-primary); outline-offset: 2px; }
+.level-trend__checkpoint { background: #ffd86a; border-radius: 6px; color: #442d00; font-size: 0.8rem; margin-left: 5px; padding: 2px 6px; }
 
 .q-dialog__inner--minimized > .level-progress-dialog {
   color: var(--app-text);
@@ -903,6 +904,11 @@ body .q-menu {
 .level-progress-dialog__details h3 { font-size: 1.13rem; line-height: 1.35; margin: 0 0 5px; }
 .level-progress-dialog__details p, .level-progress-dialog__note { font-size: 1.08rem; line-height: 1.55; margin: 0; }
 .level-progress-dialog__note { border-top: 1px solid var(--app-border); color: var(--app-muted-strong); margin-top: 20px; padding-top: 16px; }
+.level-progress-checkpoint { background: color-mix(in srgb, var(--app-primary) 8%, var(--app-surface)); border: 1px solid var(--app-border); border-radius: var(--app-radius-sm); display: grid; gap: 12px; margin-top: 22px; padding: 18px; }
+.level-progress-checkpoint h3 { font-size: 1.25rem; line-height: 1.3; margin: 0; }
+.level-progress-checkpoint p { font-size: 1.05rem; line-height: 1.5; margin: 0; }
+.level-progress-checkpoint__copy { align-items: center; background: var(--app-primary); border: 0; border-radius: var(--app-radius-sm); color: white; cursor: pointer; display: inline-flex; font-size: 1.08rem; font-weight: 800; gap: 8px; justify-content: center; min-height: 52px; padding: 10px 14px; }
+.level-progress-checkpoint__copy:focus-visible { outline: 3px solid var(--app-primary); outline-offset: 3px; }
 .level-progress-review { border-top: 1px solid var(--app-border); display: grid; gap: 12px; margin-top: 22px; padding-top: 20px; }
 .level-progress-review h3 { font-size: 1.25rem; line-height: 1.3; margin: 0; }
 .level-progress-review p { font-size: 1.05rem; line-height: 1.5; margin: 0; }

@@ -546,6 +546,11 @@ function isLevelForecastCalibration(value: unknown): value is LevelForecastCalib
   const item = value as Partial<LevelForecastCalibration>;
   const percent = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 99.9;
   const days = (n: unknown) => n === null || (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 3650);
+  const checkpointValid = item.checkpointDecision === undefined
+    ? item.checkpointAt === undefined && item.checkpointProgressPercent === undefined
+    : ['full-exam', 'adjust-plan', 'continue-practice'].includes(item.checkpointDecision)
+      && typeof item.checkpointAt === 'string' && Number.isFinite(Date.parse(item.checkpointAt))
+      && Date.parse(item.checkpointAt) <= Date.now() + 60_000 && percent(item.checkpointProgressPercent);
   return typeof item.studentId === 'string' && item.studentId.length < 120
     && typeof item.reviewedAt === 'string' && Number.isFinite(Date.parse(item.reviewedAt))
     && Date.parse(item.reviewedAt) <= Date.now() + 60_000
@@ -554,6 +559,7 @@ function isLevelForecastCalibration(value: unknown): value is LevelForecastCalib
     && percent(item.referenceProgressPercent) && percent(item.correctedProgressPercent)
     && days(item.referenceDaysRemaining) && days(item.correctedDaysRemaining)
     && Number.isInteger(item.referenceCheckedExercises) && (item.referenceCheckedExercises ?? -1) >= 0
+    && checkpointValid
     && typeof item.reason === 'string' && item.reason.length <= 500;
 }
 

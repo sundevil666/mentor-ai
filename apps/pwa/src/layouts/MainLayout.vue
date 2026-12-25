@@ -113,10 +113,11 @@
         <button
           class="level-trend header-level-trend"
           type="button"
-          :aria-label="`Открыть подробности прогресса: ${levelTrend.label}`"
+          :aria-label="`Открыть подробности прогресса: ${levelTrend.label}${forecastCheckpointState === 'none' ? '' : ` · ${forecastCheckpointShortLabel}`}`"
           @click="showLevelProgress = true"
         >
-          {{ levelTrend.label }}
+          <span>{{ levelTrend.label }}</span>
+          <span v-if="forecastCheckpointState !== 'none'" class="level-trend__checkpoint">{{ forecastCheckpointShortLabel }}</span>
           <q-tooltip>Открыть подробности прогресса</q-tooltip>
         </button>
         <q-btn class="learning-balance-button" aria-label="Open learning balance" color="primary" flat icon="balance" round :to="{ name: 'learning-balance' }">
@@ -341,6 +342,22 @@
             </section>
           </div>
           <p class="level-progress-dialog__note">Уровень и срок — приблизительная оценка приложения, а не результат официального теста CEFR. После корректировки процент показывает зачтённый путь; новые ошибки учитываются при следующей проверке прогноза.</p>
+          <section v-if="forecastCalibration && levelTrend.nextLevel === 'B1'" class="level-progress-checkpoint" aria-label="Контрольная точка перед B1">
+            <h3>Контрольная точка перед B1</h3>
+            <p v-if="forecastCheckpointState === 'none'">При 75% пути предложу мини-тест. Если до этого появятся устойчивые самостоятельные ответы, предложу его раньше. Сейчас {{ levelTrend.progressPercent }}% — это ещё не подтверждение B1.</p>
+            <template v-else>
+              <p>{{ forecastCheckpointState === 'mini-test'
+                ? 'Пора проверить знания в новом контексте. Мини-тест поможет решить, нужен ли большой диагностический экзамен или корректировка программы.'
+                : forecastCheckpointState === 'full-exam'
+                  ? 'По результату мини-теста рекомендована более широкая проверка перед решением о B1.'
+                  : 'По результату мини-теста сначала нужно скорректировать программу.' }}</p>
+              <p v-if="forecastCalibration.checkpointAt">Последний мини-тест: {{ formatReviewDate(forecastCalibration.checkpointAt) }}</p>
+              <button type="button" class="level-progress-checkpoint__copy" @click="copyForecastCheckpointPrompt">
+                <q-icon name="content_copy" size="22px" /> {{ forecastCheckpointCopyLabel }}
+              </button>
+              <p>Пройдите проверку с ИИ без подсказок. После оценки вставьте полученный JSON в поле «Ответ ИИ» ниже: решение и дата сохранятся вместе с корректировкой прогноза.</p>
+            </template>
+          </section>
           <section class="level-progress-review" aria-label="Корректировка прогноза">
             <h3>Проверка прогноза с ИИ</h3>
             <p v-if="forecastCalibration">
@@ -414,7 +431,7 @@ import { syncApplicationTelemetry } from 'src/services/application-telemetry';
 import { loadMovieLearningReports, pendingMovieLearningReportCount, syncMovieLearningReports } from 'src/services/movie-learning-reports';
 import { mentorDb } from 'src/services/indexed-db';
 import { calculateLevelJourney } from 'src/services/level-journey';
-import { applyForecastCalibration, buildForecastReviewPrompt, forecastReviewStatus, parseForecastReviewReply } from 'src/services/level-forecast-review';
+import { applyForecastCalibration, buildForecastCheckpointPrompt, buildForecastReviewPrompt, forecastCheckpointStatus, forecastReviewStatus, parseForecastReviewReply } from 'src/services/level-forecast-review';
 import { loadForecastCalibration, storeForecastCalibration } from 'src/services/level-forecast-calibration';
 import {
   downloadGeneratedLessonOffline,
@@ -506,6 +523,11 @@ const suggestedLevelTrend = computed(() => calculateLevelJourney(appStore.studen
 const levelTrend = computed(() => applyForecastCalibration(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value,
   { events: levelActivityHistory.value, statistics: appStore.statisticsSnapshots, movies: levelMovieReports.value }));
 const forecastReviewState = computed(() => forecastReviewStatus(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value, suggestedLevelTrend.value));
+const forecastCheckpointState = computed(() => forecastCheckpointStatus(rawLevelTrend.value, levelTrend.value, forecastCalibration.value, levelTrendNow.value));
+const forecastCheckpointShortLabel = computed(() => forecastCheckpointState.value === 'mini-test' ? 'мини-тест'
+  : forecastCheckpointState.value === 'full-exam' ? 'большой тест' : 'план');
+const forecastCheckpointCopyLabel = computed(() => forecastCheckpointState.value === 'mini-test' ? 'Скопировать запрос для мини-теста'
+  : forecastCheckpointState.value === 'full-exam' ? 'Скопировать запрос для большого теста' : 'Скопировать запрос для корректировки плана');
 const deferredInstallPrompt = ref<BeforeInstallPromptEvent | null>(null);
 const isPwaInstalled = ref(false);
 const showInstallHelp = ref(false);
@@ -846,6 +868,18 @@ async function copyForecastReviewPrompt() {
   }
 }
 
+async function copyForecastCheckpointPrompt() {
+  if (!forecastCalibration.value || forecastCheckpointState.value === 'none') return;
+  try {
+    await navigator.clipboard.writeText(buildForecastCheckpointPrompt(forecastCheckpointState.value,
+      rawLevelTrend.value, levelTrend.value, appStore.studentModel, levelActivity.value,
+      forecastCalibration.value, levelTrendNow.value));
+    Notify.create({ type: 'positive', message: 'Запрос скопирован. После проверки вставьте итоговый JSON сюда.' });
+  } catch {
+    Notify.create({ type: 'negative', message: 'Не удалось скопировать запрос. Проверьте доступ к буферу обмена.' });
+  }
+}
+
 async function applyForecastReviewReply() {
   forecastReviewError.value = '';
   try {
@@ -858,6 +892,14 @@ async function applyForecastReviewReply() {
       referenceProgressPercent: raw.progressPercent, correctedProgressPercent: reply.progressPercent,
       referenceDaysRemaining: raw.daysRemaining, correctedDaysRemaining: reply.daysRemaining,
       referenceCheckedExercises: raw.checkedExercises, reason: reply.reason,
+      ...(reply.checkpointDecision
+        ? { checkpointAt: new Date().toISOString(), checkpointProgressPercent: reply.progressPercent,
+          checkpointDecision: reply.checkpointDecision }
+        : forecastCalibration.value?.checkpointDecision
+          ? { checkpointAt: forecastCalibration.value.checkpointAt,
+            checkpointProgressPercent: forecastCalibration.value.checkpointProgressPercent,
+            checkpointDecision: forecastCalibration.value.checkpointDecision }
+          : {}),
     };
     const result = await storeForecastCalibration(calibration);
     forecastCalibration.value = result.saved;

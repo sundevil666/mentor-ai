@@ -2,6 +2,7 @@ import { learningActivityKinds, type LearningActivityEvent, type LearningActivit
 import type { LevelJourney } from './level-journey';
 
 export type ForecastReviewStatus = 'good' | 'due' | 'urgent';
+export type ForecastCheckpointStatus = 'none' | 'mini-test' | 'full-exam' | 'adjust-plan';
 
 export interface ForecastPracticeEvidence {
   events: readonly LearningActivityEvent[];
@@ -72,8 +73,43 @@ export function forecastReviewStatus(raw: LevelJourney, calibration: LevelForeca
   return 'good';
 }
 
+export function forecastCheckpointStatus(raw: LevelJourney, adjusted: LevelJourney,
+  calibration: LevelForecastCalibration | null, now = new Date()): ForecastCheckpointStatus {
+  if (!calibration || raw.currentLevel !== calibration.currentLevel || raw.nextLevel !== calibration.nextLevel
+    || calibration.nextLevel !== 'B1') return 'none';
+  if (calibration.checkpointDecision === 'full-exam') return 'full-exam';
+  if (calibration.checkpointDecision === 'adjust-plan') return 'adjust-plan';
+  const independentlyStrong = adjusted.progressPercent >= 65 && raw.checkedExercises >= 40
+    && raw.independentCorrect >= 30 && raw.independentCorrect / raw.checkedExercises >= 0.6;
+  const reachedCheckpoint = adjusted.progressPercent >= 75 || independentlyStrong;
+  if (!reachedCheckpoint) return 'none';
+  if (calibration.checkpointDecision === 'continue-practice' && calibration.checkpointAt) {
+    const elapsedDays = (now.getTime() - Date.parse(calibration.checkpointAt)) / 86_400_000;
+    if (elapsedDays < 30 && adjusted.progressPercent < (calibration.checkpointProgressPercent ?? 100) + 10) return 'none';
+  }
+  return 'mini-test';
+}
+
+export function buildForecastCheckpointPrompt(status: Exclude<ForecastCheckpointStatus, 'none'>, raw: LevelJourney,
+  adjusted: LevelJourney, model: StudentModel, activity: LearningActivityTotals,
+  calibration: LevelForecastCalibration, now = new Date()): string {
+  const evidence = buildForecastEvidence(raw, adjusted, model, activity, calibration, now);
+  const task = status === 'mini-test'
+    ? 'Сначала составь для меня оригинальный мини-тест на 15–20 минут: 8–12 коротких заданий по чтению, пониманию речи, грамматике и самостоятельному выражению мысли. Проверяй по одному заданию, не показывай ответы и подсказки до моего ответа. Если ты не можешь дать оригинальное аудио и проверить произнесённую речь, прямо отметь, что аудирование или говорение не проверены. После теста оцени самостоятельность, ошибки и перенос знаний в новый контекст.'
+    : status === 'full-exam'
+      ? 'Мини-тест дал основания для более широкой проверки. Проведи оригинальный диагностический экзамен A2→B1 с новыми заданиями по чтению, аудированию, письму и говорению, насколько эти форматы реально доступны. Не показывай ответы заранее. Не объявляй официальный уровень CEFR: объясни, какие навыки проверены, а какие нет.'
+      : 'Мини-тест показал, что план нужно скорректировать. Проанализируй слабые и сильные стороны, затем предложи изменение программы. Если у тебя есть доступ к приватному порядку создания персональных уроков Mentor AI, сначала выполни его; если доступа нет, попроси свежие результаты и не выдумывай ответы или задания пользователя.';
+  return `Ты мой наставник по английскому. ${task}\n\nТекущие агрегированные данные без личных ответов:\n${JSON.stringify(evidence, null, 2)}\n\nПосле проверки моих ответов реши, нужен ли большой диагностический экзамен, изменение программы или продолжение практики. Только после завершения проверки верни JSON для поля «Ответ ИИ» в Mentor AI: {"progressPercent": число от 0 до 99.9, "daysRemaining": целое число от 1 до 3650 или null, "reason": "объяснение по-русски до 500 символов", "checkpointDecision": "full-exam" | "adjust-plan" | "continue-practice"}. Не делай вывод о B1 по одному проценту или времени занятий.`;
+}
+
 export function buildForecastReviewPrompt(raw: LevelJourney, adjusted: LevelJourney, model: StudentModel,
   activity: LearningActivityTotals, calibration: LevelForecastCalibration | null, now = new Date()): string {
+  const evidence = buildForecastEvidence(raw, adjusted, model, activity, calibration, now);
+  return `Ты мой наставник по английскому. Проверь приблизительный прогноз до следующего этапа на основе данных ниже. Важнее самостоятельный правильный ответ с первой попытки и повторная проверка в новом контексте; ответы после подсказки, время чтения и отчёты о фильмах слабее подтверждают владение языком. Не выдавай внутренние баллы за официальный CEFR. Если данных мало, оставь оценку осторожной и объясни неопределённость.\n\nДанные (без личных ответов):\n${JSON.stringify(evidence, null, 2)}\n\nВерни только JSON без Markdown: {"progressPercent": число от 0 до 99.9, "daysRemaining": целое число от 1 до 3650 или null, "reason": "краткое объяснение по-русски до 500 символов"}. Сохрани текущий этап ${raw.currentLevel}→${raw.nextLevel}; если есть основания изменить этап, напиши об этом в reason, но не меняй его в JSON.`;
+}
+
+function buildForecastEvidence(raw: LevelJourney, adjusted: LevelJourney, model: StudentModel,
+  activity: LearningActivityTotals, calibration: LevelForecastCalibration | null, now: Date) {
   const hours = Object.fromEntries(learningActivityKinds.map((kind) => [kind,
     Math.round(Math.max(0, activity[`${kind}Seconds`]) / 360) / 10]));
   const skills = Object.fromEntries(['vocabulary', 'grammar', 'listening', 'speaking'].map((kind) =>
@@ -88,11 +124,13 @@ export function buildForecastReviewPrompt(raw: LevelJourney, adjusted: LevelJour
     recentCheckedExercises: raw.checkedExercises, recentIndependentFirstTryCorrect: raw.independentCorrect,
     recentWithoutHints: raw.independentlyAttempted, movieReports: raw.movieReportCount,
     recordedHoursByCategory: hours, skillScores: skills,
-    lastReview: calibration ? { date: calibration.reviewedAt, reason: calibration.reason } : null };
-  return `Ты мой наставник по английскому. Проверь приблизительный прогноз до следующего этапа на основе данных ниже. Важнее самостоятельный правильный ответ с первой попытки и повторная проверка в новом контексте; ответы после подсказки, время чтения и отчёты о фильмах слабее подтверждают владение языком. Не выдавай внутренние баллы за официальный CEFR. Если данных мало, оставь оценку осторожной и объясни неопределённость.\n\nДанные (без личных ответов):\n${JSON.stringify(evidence, null, 2)}\n\nВерни только JSON без Markdown: {"progressPercent": число от 0 до 99.9, "daysRemaining": целое число от 1 до 3650 или null, "reason": "краткое объяснение по-русски до 500 символов"}. Сохрани текущий этап ${raw.currentLevel}→${raw.nextLevel}; если есть основания изменить этап, напиши об этом в reason, но не меняй его в JSON.`;
+    lastReview: calibration ? { date: calibration.reviewedAt, reason: calibration.reason,
+      checkpointAt: calibration.checkpointAt, checkpointDecision: calibration.checkpointDecision } : null };
+  return evidence;
 }
 
-export function parseForecastReviewReply(text: string): { progressPercent: number; daysRemaining: number | null; reason: string } {
+export function parseForecastReviewReply(text: string): { progressPercent: number; daysRemaining: number | null; reason: string;
+  checkpointDecision?: LevelForecastCalibration['checkpointDecision'] } {
   const trimmed = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   let value: unknown;
   try { value = JSON.parse(trimmed); } catch { throw new Error('Вставьте ответ ИИ в формате JSON.'); }
@@ -102,8 +140,11 @@ export function parseForecastReviewReply(text: string): { progressPercent: numbe
     || data.progressPercent < 0 || data.progressPercent > 99.9
     || !(data.daysRemaining === null || (Number.isInteger(data.daysRemaining)
       && typeof data.daysRemaining === 'number' && data.daysRemaining >= 1 && data.daysRemaining <= 3650))
-    || typeof data.reason !== 'string' || !data.reason.trim() || data.reason.length > 500) {
+    || typeof data.reason !== 'string' || !data.reason.trim() || data.reason.length > 500
+    || (data.checkpointDecision !== undefined && (typeof data.checkpointDecision !== 'string'
+      || !['full-exam', 'adjust-plan', 'continue-practice'].includes(data.checkpointDecision)))) {
     throw new Error('В ответе нужны progressPercent, daysRemaining и короткое объяснение reason.');
   }
-  return { progressPercent: data.progressPercent, daysRemaining: data.daysRemaining as number | null, reason: data.reason.trim() };
+  return { progressPercent: data.progressPercent, daysRemaining: data.daysRemaining as number | null, reason: data.reason.trim(),
+    ...(data.checkpointDecision ? { checkpointDecision: data.checkpointDecision as LevelForecastCalibration['checkpointDecision'] } : {}) };
 }
