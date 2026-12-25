@@ -11,6 +11,9 @@ export interface LevelJourney {
   nextLevel: string;
   progressPercent: number;
   daysRemaining: number | null;
+  currentPaceDaysRemaining?: number | null;
+  creditedMinutesSinceReview?: number;
+  referencePaceMinutesPerDay?: number;
   paceMinutesPerDay: number;
   recordedMinutesPerDay: number;
   movieCreditMinutesPerDay: number;
@@ -109,6 +112,7 @@ export function calculateLevelJourney(
     nextLevel: stage.nextLevel,
     progressPercent,
     daysRemaining,
+    currentPaceDaysRemaining: daysRemaining,
     paceMinutesPerDay,
     recordedMinutesPerDay: Math.round(recordedSeconds / observedDays / 60),
     movieCreditMinutesPerDay: Math.round(movieCreditSeconds / observedDays / 60),

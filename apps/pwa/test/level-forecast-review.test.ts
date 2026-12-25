@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { initialStudentModel, type LevelForecastCalibration } from '@mentor-ai/shared';
+import { initialStudentModel, type LearningActivityEvent, type LevelForecastCalibration } from '@mentor-ai/shared';
 import type { LevelJourney } from '../src/services/level-journey.js';
 import { applyForecastCalibration, buildForecastReviewPrompt, forecastReviewStatus, parseForecastReviewReply } from '../src/services/level-forecast-review.js';
 
@@ -12,24 +12,48 @@ const calibration: LevelForecastCalibration = { studentId: 'student', reviewedAt
   currentLevel: 'A2', nextLevel: 'B1', referenceProgressPercent: 50, correctedProgressPercent: 42,
   referenceDaysRemaining: 200, correctedDaysRemaining: 240, referenceCheckedExercises: 15,
   reason: 'Mixed recall still needs practice.' };
+const reading: LearningActivityEvent = { id: 'reading', studentId: 'student', kind: 'reading', contentId: 'book',
+  activeSeconds: 1200, sourceDeviceId: 'device', startedAt: '2026-12-02T12:00:00Z', endedAt: '2026-12-02T12:20:00Z' };
 
 describe('forecast review', () => {
-  it('uses the correction as an anchor while new practice still changes the estimate', () => {
+  it('keeps the reviewed journey still during inactivity and shortens it after reading', () => {
     const first = applyForecastCalibration(raw, calibration, new Date(calibration.reviewedAt));
-    const later = applyForecastCalibration({ ...raw, progressPercent: 54, daysRemaining: 180, checkedExercises: 35 }, calibration,
+    const idle = applyForecastCalibration({ ...raw, progressPercent: 10, daysRemaining: 400 }, calibration,
       new Date('2026-12-05T12:00:00Z'));
+    const later = applyForecastCalibration({ ...raw, progressPercent: 10, daysRemaining: 400 }, calibration,
+      new Date('2026-12-05T12:00:00Z'), { events: [reading], statistics: [], movies: [] });
     assert.equal(first.progressPercent, 42);
     assert.equal(first.daysRemaining, 240);
-    assert.equal(later.progressPercent, 46);
+    assert.equal(idle.daysRemaining, 240);
+    assert.equal(later.progressPercent, 42.2);
+    assert.equal(later.daysRemaining, 239.3);
     assert.ok(later.daysRemaining! < first.daysRemaining!);
   });
 
-  it('limits the forecast damage from two weak lessons without hiding a decline', () => {
+  it('does not turn a weaker skill score into lost journey progress', () => {
     const after = applyForecastCalibration({ ...raw, progressPercent: 10, daysRemaining: 400,
       checkedExercises: 25 }, calibration, new Date(calibration.reviewedAt));
-    assert.equal(after.progressPercent, 40);
-    assert.ok(after.daysRemaining! > 240);
-    assert.ok(after.daysRemaining! < 300);
+    assert.equal(after.progressPercent, 42);
+    assert.equal(after.daysRemaining, 240);
+  });
+
+  it('holds the remaining journey when the recent pace window has no activity', () => {
+    const stopped = applyForecastCalibration({ ...raw, daysRemaining: null, paceMinutesPerDay: 0 }, calibration,
+      new Date('2027-02-01T12:00:00Z'));
+    assert.equal(stopped.daysRemaining, 240);
+    assert.equal(stopped.currentPaceDaysRemaining, null);
+  });
+
+  it('credits a correct independent answer in addition to practice time', () => {
+    const base = { events: [reading], statistics: [], movies: [] };
+    const withAnswer = { ...base, statistics: [{ id: 'result', studentId: 'student', sessionId: 'session',
+      lessonId: 'lesson', accuracy: 1, averageResponseTimeMs: 1000, attempts: 1,
+      completedExercises: 1, independentCorrectExercises: 1, audioReplays: 0, speechAttempts: 0,
+      pronunciationIssueCount: 0, pronunciationFocus: [], activeSeconds: 60,
+      fatigueSignal: { value: 0, confidence: 0 }, createdAt: '2026-12-02T12:30:00Z' }] };
+    const date = new Date('2026-12-05T12:00:00Z');
+    assert.ok(applyForecastCalibration(raw, calibration, date, withAnswer).daysRemaining!
+      < applyForecastCalibration(raw, calibration, date, base).daysRemaining!);
   });
 
   it('stops carrying a correction into another level', () => {

@@ -1,30 +1,61 @@
-import { learningActivityKinds, type LearningActivityTotals, type LevelForecastCalibration, type StudentModel } from '@mentor-ai/shared';
+import { learningActivityKinds, type LearningActivityEvent, type LearningActivityTotals, type LevelForecastCalibration, type MovieLearningReport, type StatisticsSnapshot, type StudentModel } from '@mentor-ai/shared';
 import type { LevelJourney } from './level-journey';
 
 export type ForecastReviewStatus = 'good' | 'due' | 'urgent';
 
-export function applyForecastCalibration(raw: LevelJourney, calibration: LevelForecastCalibration | null, now = new Date()): LevelJourney {
+export interface ForecastPracticeEvidence {
+  events: readonly LearningActivityEvent[];
+  statistics: readonly StatisticsSnapshot[];
+  movies: readonly MovieLearningReport[];
+}
+
+export function applyForecastCalibration(raw: LevelJourney, calibration: LevelForecastCalibration | null,
+  now = new Date(), evidence?: ForecastPracticeEvidence): LevelJourney {
   if (!calibration || calibration.currentLevel !== raw.currentLevel || calibration.nextLevel !== raw.nextLevel) return raw;
-  const daysSinceReview = Math.max(0, (now.getTime() - Date.parse(calibration.reviewedAt)) / 86_400_000) || 0;
-  const newChecks = Math.max(0, raw.checkedExercises - calibration.referenceCheckedExercises);
-  // A small batch of exercises can move a skill score by five points. Keep its forecast
-  // contribution proportional to the evidence collected since the human review.
-  const allowedProgressChange = Math.max(0.5, 0.2 * newChecks + 0.15 * daysSinceReview);
-  const rawChange = raw.progressPercent - calibration.referenceProgressPercent;
-  const boundedChange = Math.max(-allowedProgressChange, Math.min(allowedProgressChange, rawChange));
-  const progressPercent = Math.min(99.9, Math.max(0, Math.round((calibration.correctedProgressPercent + boundedChange) * 10) / 10));
+  const stageHours = calibration.currentLevel === 'A2' ? 200 : calibration.currentLevel === 'A1' ? 120 : 80;
+  const referencePaceMinutesPerDay = calibration.referenceDaysRemaining && calibration.referenceDaysRemaining > 0
+    ? stageHours * (1 - calibration.referenceProgressPercent / 100) * 60 / calibration.referenceDaysRemaining
+    : Math.max(1, raw.paceMinutesPerDay);
+  const creditedMinutesSinceReview = evidence ? calculateCreditedMinutes(evidence, calibration.reviewedAt, now) : 0;
+  // This is the remaining journey at the reviewed pace. Calendar time alone cannot add distance.
   const daysRemaining = calibration.correctedDaysRemaining === null ? null
-    : raw.daysRemaining === null || calibration.referenceDaysRemaining === null ? raw.daysRemaining
-    : Math.max(1, Math.ceil(calibration.correctedDaysRemaining
-      * (100 - progressPercent) / Math.max(0.1, 100 - calibration.correctedProgressPercent)
-      * Math.max(0.75, Math.min(1.5, raw.daysRemaining / calibration.referenceDaysRemaining
-        * (100 - calibration.referenceProgressPercent) / Math.max(0.1, 100 - raw.progressPercent)))));
+    : Math.max(0.1, Math.round(Math.max(0.1,
+      calibration.correctedDaysRemaining - creditedMinutesSinceReview / referencePaceMinutesPerDay) * 10) / 10);
+  const progressPercent = daysRemaining === null ? calibration.correctedProgressPercent
+    : Math.min(99.9, Math.round((calibration.correctedProgressPercent
+      + (100 - calibration.correctedProgressPercent)
+      * (1 - daysRemaining / calibration.correctedDaysRemaining!)) * 10) / 10);
+  const currentPaceDaysRemaining = daysRemaining === null || raw.paceMinutesPerDay <= 0 ? null
+    : Math.max(1, Math.ceil(daysRemaining * referencePaceMinutesPerDay / raw.paceMinutesPerDay));
   return {
     ...raw,
     progressPercent,
     daysRemaining,
+    currentPaceDaysRemaining,
+    creditedMinutesSinceReview: Math.round(creditedMinutesSinceReview),
+    referencePaceMinutesPerDay: Math.round(referencePaceMinutesPerDay),
     label: `${raw.currentLevel}→${raw.nextLevel} · ${daysRemaining === null ? 'pace paused' : `~${daysRemaining}d`} · ${progressPercent}%`,
   };
+}
+
+function calculateCreditedMinutes(evidence: ForecastPracticeEvidence, reviewedAt: string, now: Date): number {
+  const reviewTime = Date.parse(reviewedAt);
+  if (!Number.isFinite(reviewTime)) return 0;
+  const uniqueEvents = new Map(evidence.events.map((event) => [event.id, event]));
+  const activeMinutes = [...uniqueEvents.values()].reduce((sum, event) => {
+    const start = Date.parse(event.startedAt);
+    const end = Date.parse(event.endedAt);
+    if (event.contentId === 'historic-device-baseline' || !Number.isFinite(start) || !Number.isFinite(end)
+      || end <= reviewTime || end > now.getTime() || start > end) return sum;
+    const overlap = start < reviewTime ? Math.min(1, (end - reviewTime) / Math.max(1, end - start)) : 1;
+    return sum + Math.max(0, event.activeSeconds) / 60 * overlap;
+  }, 0);
+  const independentBonus = [...new Map(evidence.statistics.map((item) => [item.id, item])).values()]
+    .filter((item) => Date.parse(item.createdAt) > reviewTime && Date.parse(item.createdAt) <= now.getTime())
+    .reduce((sum, item) => sum + Math.max(0, item.independentCorrectExercises ?? 0) * 5, 0);
+  const movieReports = [...new Map(evidence.movies.map((item) => [item.id, item])).values()]
+    .filter((item) => Date.parse(item.createdAt) > reviewTime && Date.parse(item.createdAt) <= now.getTime()).length;
+  return activeMinutes + independentBonus + movieReports * 5;
 }
 
 export function forecastReviewStatus(raw: LevelJourney, calibration: LevelForecastCalibration | null, now = new Date(),
@@ -51,6 +82,8 @@ export function buildForecastReviewPrompt(raw: LevelJourney, adjusted: LevelJour
   const evidence = { date: now.toISOString(), stage: `${raw.currentLevel}→${raw.nextLevel}`,
     softwareProgressPercent: raw.progressPercent, softwareDaysRemaining: raw.daysRemaining,
     currentlyShownProgressPercent: adjusted.progressPercent, currentlyShownDaysRemaining: adjusted.daysRemaining,
+    currentPaceCalendarEstimateDays: adjusted.currentPaceDaysRemaining,
+    creditedMinutesSinceReview: adjusted.creditedMinutesSinceReview,
     paceMinutesPerCalendarDay: raw.paceMinutesPerDay, paceWindowDays: raw.observedDays,
     recentCheckedExercises: raw.checkedExercises, recentIndependentFirstTryCorrect: raw.independentCorrect,
     recentWithoutHints: raw.independentlyAttempted, movieReports: raw.movieReportCount,

@@ -307,14 +307,21 @@
         <q-card-section class="level-progress-dialog__body">
           <div class="level-progress-dialog__numbers">
             <div><strong>{{ levelTrend.progressPercent }}%</strong><span>примерный прогресс</span></div>
-            <div><strong>{{ levelTrend.daysRemaining === null ? '—' : `≈ ${levelTrend.daysRemaining}` }}</strong><span>дней до следующего этапа</span></div>
+            <div><strong>{{ levelTrend.daysRemaining === null ? '—' : `≈ ${levelTrend.daysRemaining}` }}</strong><span>{{ forecastCalibration ? 'дней пути при исходном темпе' : 'дней до следующего этапа' }}</span></div>
           </div>
           <p id="level-progress-description" class="level-progress-dialog__lead">
             {{ levelTrend.daysRemaining === null
-              ? 'Пока недостаточно недавней практики, чтобы оценить срок.'
-              : `Если сохранять нынешний темп, до следующего этапа около ${levelTrend.daysRemaining} дней.` }}
+              ? 'Пока недостаточно данных, чтобы оценить оставшийся путь.'
+              : forecastCalibration
+                ? `Осталось около ${levelTrend.daysRemaining} дней практики при темпе исходной оценки. Занятия сокращают этот путь; простой сам по себе его не увеличивает.`
+                : `Если сохранять нынешний темп, до следующего этапа около ${levelTrend.daysRemaining} дней.` }}
           </p>
           <div class="level-progress-dialog__details">
+            <section v-if="forecastCalibration">
+              <h3>Путь и скорость</h3>
+              <p>После последней оценки зачтено {{ levelTrend.creditedMinutesSinceReview ?? 0 }} мин: записанное время занятий, плюс 5 условных минут за самостоятельный правильный ответ и 5 за отчёт о фильме. Исходный темп — около {{ levelTrend.referencePaceMinutesPerDay ?? 0 }} мин/день. Это учёт пройденной практики, а не доказательство владения уровнем.</p>
+              <p v-if="levelTrend.currentPaceDaysRemaining !== null">Если продолжать с темпом последних недель, календарная оценка — около {{ levelTrend.currentPaceDaysRemaining }} дней. Она может меняться вместе с темпом, даже когда оставшийся путь сокращается.</p>
+            </section>
             <section>
               <h3>Проверенные задания</h3>
               <p v-if="levelTrend.checkedExercises > 0">
@@ -330,10 +337,10 @@
             </section>
             <section>
               <h3>Фильмы</h3>
-              <p>Сохранено отчётов: {{ levelTrend.movieReportCount }}. Каждый даёт небольшой условный вклад в практику — 30 минут. Сам просмотр не подтверждает понимание.</p>
+              <p>Сохранено отчётов: {{ levelTrend.movieReportCount }}. Каждый недавний отчёт даёт условные 30 минут для оценки темпа, а после корректировки — 5 минут зачтённого пути. Сам просмотр не подтверждает понимание.</p>
             </section>
           </div>
-          <p class="level-progress-dialog__note">Уровни и срок — приблизительная оценка приложения, а не результат официального теста CEFR. Процент может меняться после проверки заданий и новой практики.</p>
+          <p class="level-progress-dialog__note">Уровень и срок — приблизительная оценка приложения, а не результат официального теста CEFR. После корректировки процент показывает зачтённый путь; новые ошибки учитываются при следующей проверке прогноза.</p>
           <section class="level-progress-review" aria-label="Корректировка прогноза">
             <h3>Проверка прогноза с ИИ</h3>
             <p v-if="forecastCalibration">
@@ -496,7 +503,8 @@ const bulkLessonDownloadTooltip = computed(() => {
 });
 const rawLevelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelActivityHistory.value, levelTrendNow.value, levelMovieReports.value, forecastCalibration.value ?? undefined));
 const suggestedLevelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelActivityHistory.value, levelTrendNow.value, levelMovieReports.value));
-const levelTrend = computed(() => applyForecastCalibration(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value));
+const levelTrend = computed(() => applyForecastCalibration(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value,
+  { events: levelActivityHistory.value, statistics: appStore.statisticsSnapshots, movies: levelMovieReports.value }));
 const forecastReviewState = computed(() => forecastReviewStatus(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value, suggestedLevelTrend.value));
 const deferredInstallPrompt = ref<BeforeInstallPromptEvent | null>(null);
 const isPwaInstalled = ref(false);
