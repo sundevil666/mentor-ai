@@ -493,9 +493,10 @@ const bulkLessonDownloadTooltip = computed(() => {
   }
   return `Download all ${pendingBulkDownloadCount.value} items for offline use.`;
 });
-const rawLevelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelActivityHistory.value, levelTrendNow.value, levelMovieReports.value));
-const levelTrend = computed(() => applyForecastCalibration(rawLevelTrend.value, forecastCalibration.value));
-const forecastReviewState = computed(() => forecastReviewStatus(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value));
+const rawLevelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelActivityHistory.value, levelTrendNow.value, levelMovieReports.value, forecastCalibration.value ?? undefined));
+const suggestedLevelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelActivityHistory.value, levelTrendNow.value, levelMovieReports.value));
+const levelTrend = computed(() => applyForecastCalibration(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value));
+const forecastReviewState = computed(() => forecastReviewStatus(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value, suggestedLevelTrend.value));
 const deferredInstallPrompt = ref<BeforeInstallPromptEvent | null>(null);
 const isPwaInstalled = ref(false);
 const showInstallHelp = ref(false);

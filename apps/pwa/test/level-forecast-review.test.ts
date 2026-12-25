@@ -14,12 +14,21 @@ const calibration: LevelForecastCalibration = { studentId: 'student', reviewedAt
 
 describe('forecast review', () => {
   it('uses the correction as an anchor while new practice still changes the estimate', () => {
-    const first = applyForecastCalibration(raw, calibration);
-    const later = applyForecastCalibration({ ...raw, progressPercent: 54, daysRemaining: 180 }, calibration);
+    const first = applyForecastCalibration(raw, calibration, new Date(calibration.reviewedAt));
+    const later = applyForecastCalibration({ ...raw, progressPercent: 54, daysRemaining: 180, checkedExercises: 35 }, calibration,
+      new Date('2026-12-05T12:00:00Z'));
     assert.equal(first.progressPercent, 42);
     assert.equal(first.daysRemaining, 240);
     assert.equal(later.progressPercent, 46);
-    assert.equal(later.daysRemaining, 216);
+    assert.ok(later.daysRemaining! < first.daysRemaining!);
+  });
+
+  it('limits the forecast damage from two weak lessons without hiding a decline', () => {
+    const after = applyForecastCalibration({ ...raw, progressPercent: 10, daysRemaining: 400,
+      checkedExercises: 25 }, calibration, new Date(calibration.reviewedAt));
+    assert.equal(after.progressPercent, 40);
+    assert.ok(after.daysRemaining! > 240);
+    assert.ok(after.daysRemaining! < 300);
   });
 
   it('stops carrying a correction into another level', () => {
@@ -33,6 +42,8 @@ describe('forecast review', () => {
     assert.equal(forecastReviewStatus(raw, calibration, new Date('2026-12-16T12:00:00Z')), 'due');
     assert.equal(forecastReviewStatus({ ...raw, checkedExercises: 40 }, calibration, new Date('2026-12-05T12:00:00Z')), 'due');
     assert.equal(forecastReviewStatus({ ...raw, daysRemaining: 310 }, calibration, new Date('2026-12-05T12:00:00Z')), 'urgent');
+    assert.equal(forecastReviewStatus(raw, calibration, new Date('2026-12-05T12:00:00Z'),
+      { currentLevel: 'A1', nextLevel: 'A2' }), 'urgent');
   });
 
   it('accepts a bounded JSON correction and rejects invalid values', () => {

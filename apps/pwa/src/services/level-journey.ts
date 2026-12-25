@@ -28,14 +28,22 @@ export function calculateLevelJourney(
   events: readonly LearningActivityEvent[],
   now = new Date(),
   movies: readonly MovieLearningReport[] = [],
+  reviewedStage?: Pick<LevelJourney, 'currentLevel' | 'nextLevel'>,
 ): LevelJourney {
   const skillScores = [model.vocabulary, model.grammar, model.listening, model.speaking];
   const averageSkill = skillScores.reduce((sum, skill) => sum + skill.score.value, 0) / skillScores.length;
-  const stage = averageSkill < 0.5
+  const suggestedStage = averageSkill < 0.5
     ? { currentLevel: 'A0', nextLevel: 'A1', start: 0, end: 0.5, guidedHours: 80 }
     : averageSkill < 0.72
       ? { currentLevel: 'A1', nextLevel: 'A2', start: 0.5, end: 0.72, guidedHours: 120 }
       : { currentLevel: 'A2', nextLevel: 'B1', start: 0.72, end: 0.9, guidedHours: 200 };
+  const stage = reviewedStage?.currentLevel === 'A2' && reviewedStage.nextLevel === 'B1'
+    ? { currentLevel: 'A2', nextLevel: 'B1', start: 0.72, end: 0.9, guidedHours: 200 }
+    : reviewedStage?.currentLevel === 'A1' && reviewedStage.nextLevel === 'A2'
+      ? { currentLevel: 'A1', nextLevel: 'A2', start: 0.5, end: 0.72, guidedHours: 120 }
+      : reviewedStage?.currentLevel === 'A0' && reviewedStage.nextLevel === 'A1'
+        ? { currentLevel: 'A0', nextLevel: 'A1', start: 0, end: 0.5, guidedHours: 80 }
+        : suggestedStage;
   const skillProgress = clamp((averageSkill - stage.start) / (stage.end - stage.start));
   const validMovies = [...new Map(movies.map((movie) => [movie.id, movie])).values()].filter((movie) =>
     Number.isFinite(movieTime(movie.watchedAt)) && movieTime(movie.watchedAt) <= now.getTime(),

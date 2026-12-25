@@ -29,6 +29,17 @@ describe('level journey forecast', () => {
     assert.match(journey.label, /pace paused/);
   });
 
+  it('keeps a reviewed A2 to B1 stage when a few results lower the model score', () => {
+    const skill = { ...initialStudentModel.vocabulary, score: { ...initialStudentModel.vocabulary.score, value: 0.68 } };
+    const lowerModel = { ...initialStudentModel, vocabulary: skill, grammar: skill, listening: skill, speaking: skill };
+    const suggested = calculateLevelJourney(lowerModel, emptyActivity, [], [], now);
+    const reviewed = calculateLevelJourney(lowerModel, emptyActivity, [], [], now, [],
+      { currentLevel: 'A2', nextLevel: 'B1' });
+    assert.notEqual(suggested.currentLevel, 'A2');
+    assert.equal(reviewed.currentLevel, 'A2');
+    assert.equal(reviewed.nextLevel, 'B1');
+  });
+
   it('projects from calendar days and keeps one new exercise from halving the forecast', () => {
     const history = Array.from({ length: 28 }, (_, i) => event(`day-${i}`, i, 20));
     const activity = { ...emptyActivity, listeningSeconds: 28 * 20 * 60, totalSeconds: 28 * 20 * 60, updatedAt: now.toISOString() };
