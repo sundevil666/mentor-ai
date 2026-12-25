@@ -12,6 +12,9 @@ export interface LevelJourney {
   progressPercent: number;
   daysRemaining: number | null;
   paceMinutesPerDay: number;
+  recordedMinutesPerDay: number;
+  movieCreditMinutesPerDay: number;
+  qualityAdjustmentPercent: number;
   observedDays: number;
   independentCorrect: number;
   independentlyAttempted: number;
@@ -73,7 +76,9 @@ export function calculateLevelJourney(
   });
   const snapshotSeconds = recentStatistics.reduce((sum, snapshot) => sum + validSeconds(snapshot.activeSeconds), 0);
   const recentMovies = validMovies.filter((movie) => movieTime(movie.watchedAt) >= windowStart);
-  const recentSeconds = Math.max(eventSeconds, snapshotSeconds) + recentMovies.length * moviePracticeCreditSeconds;
+  const recordedSeconds = Math.max(eventSeconds, snapshotSeconds);
+  const movieCreditSeconds = recentMovies.length * moviePracticeCreditSeconds;
+  const recentSeconds = recordedSeconds + movieCreditSeconds;
   const independentCorrect = recentStatistics.reduce((sum, snapshot) => sum + Math.max(0, snapshot.independentCorrectExercises ?? 0), 0);
   const independentlyAttempted = recentStatistics.reduce((sum, snapshot) => sum + Math.max(0, snapshot.independentlyAttemptedExercises ?? 0), 0);
   const checkedExercises = recentStatistics.reduce((sum, snapshot) => sum + (snapshot.independentCorrectExercises === undefined
@@ -105,6 +110,9 @@ export function calculateLevelJourney(
     progressPercent,
     daysRemaining,
     paceMinutesPerDay,
+    recordedMinutesPerDay: Math.round(recordedSeconds / observedDays / 60),
+    movieCreditMinutesPerDay: Math.round(movieCreditSeconds / observedDays / 60),
+    qualityAdjustmentPercent: Math.round((qualityFactor - 1) * 100),
     observedDays,
     independentCorrect,
     independentlyAttempted,

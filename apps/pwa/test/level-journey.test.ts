@@ -68,6 +68,15 @@ describe('level journey forecast', () => {
     assert.ok(after.progressPercent > before.progressPercent);
     assert.ok(after.daysRemaining !== null);
     assert.equal(after.movieReportCount, 1);
+    assert.equal(after.recordedMinutesPerDay, 0);
+    assert.ok(after.movieCreditMinutesPerDay > 0);
+  });
+
+  it('separates recorded audio playback from estimated film credit', () => {
+    const audio = { ...event('audio', 0, 30), kind: 'audio' as const };
+    const journey = calculateLevelJourney(initialStudentModel, emptyActivity, [], [audio], now, [movie('film', 0)]);
+    assert.equal(journey.recordedMinutesPerDay, journey.movieCreditMinutesPerDay);
+    assert.ok(journey.recordedMinutesPerDay > 0);
   });
 
   it('uses independent first-attempt answers as a bounded pace signal', () => {

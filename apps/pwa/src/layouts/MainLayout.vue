@@ -325,7 +325,8 @@
             </section>
             <section>
               <h3>Темп практики</h3>
-              <p>{{ levelTrend.paceMinutesPerDay }} мин в календарный день за период в {{ levelTrend.observedDays }} календарных дней. Учитываются уроки, чтение и другая записанная практика; дни без занятий тоже входят в среднее.</p>
+              <p>За последние {{ levelTrend.observedDays }} календарных дней: {{ levelTrend.recordedMinutesPerDay }} мин/день записанной практики (уроки, чтение, прослушивание аудио и другие занятия) и {{ levelTrend.movieCreditMinutesPerDay }} мин/день условного вклада отчётов о фильмах. Дни без занятий тоже входят в среднее.</p>
+              <p>Для прогноза получается {{ levelTrend.paceMinutesPerDay }} расчётных мин/день после поправки {{ levelTrend.qualityAdjustmentPercent > 0 ? '+' : '' }}{{ levelTrend.qualityAdjustmentPercent }}% на самостоятельные правильные ответы. Это не фактическое время занятий.</p>
             </section>
             <section>
               <h3>Фильмы</h3>

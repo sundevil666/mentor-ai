@@ -5,7 +5,8 @@ import type { LevelJourney } from '../src/services/level-journey.js';
 import { applyForecastCalibration, buildForecastReviewPrompt, forecastReviewStatus, parseForecastReviewReply } from '../src/services/level-forecast-review.js';
 
 const raw: LevelJourney = { currentLevel: 'A2', nextLevel: 'B1', progressPercent: 50, daysRemaining: 200,
-  paceMinutesPerDay: 30, observedDays: 42, independentCorrect: 8, independentlyAttempted: 10,
+  paceMinutesPerDay: 30, recordedMinutesPerDay: 20, movieCreditMinutesPerDay: 10,
+  qualityAdjustmentPercent: 0, observedDays: 42, independentCorrect: 8, independentlyAttempted: 10,
   checkedExercises: 15, movieReportCount: 2, label: 'A2→B1 · ~200d · 50%' };
 const calibration: LevelForecastCalibration = { studentId: 'student', reviewedAt: '2026-12-01T12:00:00Z',
   currentLevel: 'A2', nextLevel: 'B1', referenceProgressPercent: 50, correctedProgressPercent: 42,
