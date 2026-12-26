@@ -112,6 +112,8 @@
         </q-btn>
         <button
           class="level-trend header-level-trend"
+          :class="[progressEffectEvent && progressEffectStrengthValue > 0 ? `level-trend--${progressEffectEvent.kind}` : '', { 'level-trend--burst': progressBurst }]"
+          :style="{ '--progress-glow': progressEffectStrengthValue }"
           type="button"
           :aria-label="`Открыть подробности прогресса: ${levelTrend.label}${forecastCheckpointState === 'none' ? '' : ` · ${forecastCheckpointShortLabel}`}`"
           @click="showLevelProgress = true"
@@ -320,8 +322,8 @@
           <div class="level-progress-dialog__details">
             <section v-if="forecastCalibration">
               <h3>Путь и скорость</h3>
-              <p>После последней оценки зачтено {{ levelTrend.creditedMinutesSinceReview ?? 0 }} мин: записанное время занятий, плюс 5 условных минут за самостоятельный правильный ответ и 5 за отчёт о фильме. Исходный темп — около {{ levelTrend.referencePaceMinutesPerDay ?? 0 }} мин/день. Это учёт пройденной практики, а не доказательство владения уровнем.</p>
-              <p v-if="levelTrend.currentPaceDaysRemaining !== null">Если продолжать с темпом последних недель, календарная оценка — около {{ levelTrend.currentPaceDaysRemaining }} дней. Она может меняться вместе с темпом, даже когда оставшийся путь сокращается.</p>
+              <p>После оценки зачтено {{ levelTrend.creditedMinutesSinceReview ?? 0 }} мин практики. Исходный темп — {{ levelTrend.referencePaceMinutesPerDay ?? 0 }} мин/день. Самостоятельные ответы и отчёты о фильмах дают условный вклад.</p>
+              <p v-if="levelTrend.currentPaceDaysRemaining !== null">При темпе последних недель календарная оценка — {{ levelTrend.currentPaceDaysRemaining }} дней. Она меняется вместе с темпом.</p>
             </section>
             <section>
               <h3>Проверенные задания</h3>
@@ -333,15 +335,25 @@
             </section>
             <section>
               <h3>Темп практики</h3>
-              <p>За последние {{ levelTrend.observedDays }} календарных дней: {{ levelTrend.recordedMinutesPerDay }} мин/день записанной практики (уроки, чтение, прослушивание аудио и другие занятия) и {{ levelTrend.movieCreditMinutesPerDay }} мин/день условного вклада отчётов о фильмах. Дни без занятий тоже входят в среднее.</p>
-              <p>Для прогноза получается {{ levelTrend.paceMinutesPerDay }} расчётных мин/день после поправки {{ levelTrend.qualityAdjustmentPercent > 0 ? '+' : '' }}{{ levelTrend.qualityAdjustmentPercent }}% на самостоятельные правильные ответы. Это не фактическое время занятий.</p>
+              <p>За {{ levelTrend.observedDays }} дней: {{ levelTrend.recordedMinutesPerDay }} мин/день записанной практики. Для прогноза — {{ levelTrend.paceMinutesPerDay }} расчётных мин/день с учётом качества ответов и фильмов.</p>
             </section>
             <section>
               <h3>Фильмы</h3>
-              <p>Сохранено отчётов: {{ levelTrend.movieReportCount }}. Каждый недавний отчёт даёт условные 30 минут для оценки темпа, а после корректировки — 5 минут зачтённого пути. Сам просмотр не подтверждает понимание.</p>
+              <p>Сохранено отчётов: {{ levelTrend.movieReportCount }}. Отчёт добавляет условное время; сам просмотр не подтверждает понимание.</p>
             </section>
           </div>
-          <p class="level-progress-dialog__note">Уровень и срок — приблизительная оценка приложения, а не результат официального теста CEFR. После корректировки процент показывает зачтённый путь; новые ошибки учитываются при следующей проверке прогноза.</p>
+          <section class="level-progress-events" aria-label="Последние изменения прогресса">
+            <h3>Последние изменения</h3>
+            <ol v-if="progressEvents.length">
+              <li v-for="(event, index) in progressEvents" :key="`${event.at}-${index}`" :class="`level-progress-events__item--${event.kind}`">
+                <strong>{{ event.kind === 'growth' ? 'Рост' : event.kind === 'regression' ? 'Снижение' : 'Без изменений' }}</strong>
+                <time :datetime="event.at">{{ formatDisplayDateTime(event.at) }}</time>
+                <span>{{ event.reason }} · {{ event.progressPercent }}% · {{ event.daysRemaining === null ? 'срок неизвестен' : `${event.daysRemaining} дн.` }}</span>
+              </li>
+            </ol>
+            <p v-else>Изменения появятся после новых занятий или корректировки прогноза.</p>
+          </section>
+          <p class="level-progress-dialog__note">Это приблизительный путь по данным приложения, не подтверждение уровня CEFR. Ошибки будут учтены при следующей проверке с ИИ.</p>
           <section v-if="forecastCalibration && levelTrend.nextLevel === 'B1'" class="level-progress-checkpoint" aria-label="Контрольная точка перед B1">
             <h3>Контрольная точка перед B1</h3>
             <p v-if="forecastCheckpointState === 'none'">При 75% пути предложу мини-тест. Если до этого появятся устойчивые самостоятельные ответы, предложу его раньше. Сейчас {{ levelTrend.progressPercent }}% — это ещё не подтверждение B1.</p>
@@ -433,6 +445,7 @@ import { mentorDb } from 'src/services/indexed-db';
 import { calculateLevelJourney } from 'src/services/level-journey';
 import { applyForecastCalibration, buildForecastCheckpointPrompt, buildForecastReviewPrompt, forecastCheckpointStatus, forecastReviewStatus, parseForecastReviewReply } from 'src/services/level-forecast-review';
 import { loadForecastCalibration, storeForecastCalibration } from 'src/services/level-forecast-calibration';
+import { progressEffectStrength, progressSnapshot, updateProgressSnapshot, type ProgressEvent, type ProgressSnapshot } from 'src/services/level-progress-events';
 import {
   downloadGeneratedLessonOffline,
   downloadOfflineMedia,
@@ -493,8 +506,15 @@ const savingForecastReview = ref(false);
 const routeTransitionName = ref('route-slide-forward');
 const levelActivity = ref<LearningActivityTotals>({ grammarSeconds: 0, listeningSeconds: 0, speakingSeconds: 0, phrasesSeconds: 0, audioSeconds: 0, readingSeconds: 0, vocabularySeconds: 0, totalSeconds: 0, updatedAt: null });
 const levelTrendNow = ref(new Date());
+const progressEffectNow = ref(new Date());
 const levelActivityHistory = ref<LearningActivityEvent[]>([]);
 const levelMovieReports = ref<MovieLearningReport[]>([]);
+const progressEvents = ref<ProgressEvent[]>([]);
+const progressBurst = ref(false);
+const progressTrackingReady = ref(false);
+let lastProgressSnapshot: ProgressSnapshot | null = null;
+let progressObservationTimer: ReturnType<typeof setTimeout> | undefined;
+let progressBurstTimer: ReturnType<typeof setTimeout> | undefined;
 const pendingActivityCount = ref(0);
 const pendingReadingTranscriptCount = ref(0);
 const pendingMovieReportCount = ref(0);
@@ -522,6 +542,8 @@ const rawLevelTrend = computed(() => calculateLevelJourney(appStore.studentModel
 const suggestedLevelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelActivityHistory.value, levelTrendNow.value, levelMovieReports.value));
 const levelTrend = computed(() => applyForecastCalibration(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value,
   { events: levelActivityHistory.value, statistics: appStore.statisticsSnapshots, movies: levelMovieReports.value }));
+const progressEffectEvent = computed(() => progressEvents.value[0]);
+const progressEffectStrengthValue = computed(() => progressEffectStrength(progressEffectEvent.value, progressEffectNow.value));
 const forecastReviewState = computed(() => forecastReviewStatus(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value, suggestedLevelTrend.value));
 const forecastCheckpointState = computed(() => forecastCheckpointStatus(rawLevelTrend.value, levelTrend.value, forecastCalibration.value, levelTrendNow.value));
 const forecastCheckpointShortLabel = computed(() => forecastCheckpointState.value === 'mini-test' ? 'мини-тест'
@@ -708,7 +730,10 @@ async function handleHomeNavigation() {
 }
 
 onMounted(async () => {
-  levelTrendClock = setInterval(() => { levelTrendNow.value = new Date(); }, 60_000);
+  levelTrendClock = setInterval(() => {
+    levelTrendNow.value = new Date();
+    progressEffectNow.value = levelTrendNow.value;
+  }, 60_000);
   await cleanupExpiredOfflineLessons();
   unsubscribeOfflineLessonUpdates = subscribeOfflineLessonUpdates((nextState) => { offlineLessonState.value = nextState; });
   isPwaInstalled.value = isStandalonePwa();
@@ -741,12 +766,15 @@ onMounted(async () => {
   await refreshPendingReadingTranscriptCount();
   await refreshPendingMovieReportCount();
   await refreshForecastCalibration();
+  initializeProgressTracking();
   await refreshPendingBulkLessonDownloads();
   await recordApplicationTelemetry({ studentId: appStore.studentId, type: 'app-opened', route: String(route.name ?? 'unknown') });
 });
 
 onBeforeUnmount(() => {
   if (levelTrendClock) clearInterval(levelTrendClock);
+  if (progressObservationTimer) clearTimeout(progressObservationTimer);
+  if (progressBurstTimer) clearTimeout(progressBurstTimer);
   window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
   window.removeEventListener('appinstalled', handleAppInstalled);
   document.removeEventListener('visibilitychange', handleOfflineStorageVisibility);
@@ -772,7 +800,53 @@ watch(() => route.name, (name, previous) => {
   if (!name || name === previous || !appStore.isHydrated) return;
   void recordApplicationTelemetry({ studentId: appStore.studentId, type: 'route-viewed', route: String(name) });
 });
-watch(() => appStore.studentId, () => { void refreshForecastCalibration(); });
+watch(() => appStore.studentId, async () => {
+  if (!progressTrackingReady.value) return;
+  progressTrackingReady.value = false;
+  if (progressObservationTimer) clearTimeout(progressObservationTimer);
+  await Promise.all([refreshForecastCalibration(), loadLevelActivity(true), refreshPendingMovieReportCount()]);
+  initializeProgressTracking();
+});
+watch(() => [levelTrend.value.progressPercent, levelTrend.value.daysRemaining, levelTrend.value.currentLevel,
+  levelTrend.value.nextLevel, levelTrend.value.checkedExercises, levelTrend.value.movieReportCount,
+  levelActivity.value.updatedAt, forecastCalibration.value?.reviewedAt, levelTrendNow.value], () => {
+  if (!progressTrackingReady.value) return;
+  if (progressObservationTimer) clearTimeout(progressObservationTimer);
+  progressObservationTimer = setTimeout(observeProgress, 500);
+});
+
+function progressStorageKey() { return `mentor-ai:progress-events:${appStore.studentId}`; }
+function initializeProgressTracking() {
+  let saved: ProgressSnapshot | null = null;
+  try {
+    const raw = localStorage.getItem(progressStorageKey());
+    if (raw) {
+      const parsed = JSON.parse(raw) as ProgressSnapshot;
+      if (typeof parsed.stage === 'string' && Number.isFinite(parsed.progressPercent)
+        && typeof parsed.lastChangeAt === 'string' && Array.isArray(parsed.events) && parsed.activity) saved = parsed;
+    }
+  } catch { /* Storage can be unavailable in private browsing. */ }
+  lastProgressSnapshot = saved;
+  progressEvents.value = saved?.events.slice(0, 4) ?? [];
+  progressTrackingReady.value = true;
+  observeProgress();
+}
+function observeProgress() {
+  if (!progressTrackingReady.value) return;
+  const now = new Date();
+  const current = progressSnapshot(levelTrend.value, levelActivity.value, forecastCalibration.value?.reviewedAt ?? null, now);
+  const result = lastProgressSnapshot ? updateProgressSnapshot(lastProgressSnapshot, current, now)
+    : { snapshot: current, event: null };
+  lastProgressSnapshot = result.snapshot;
+  progressEvents.value = result.snapshot.events;
+  try { localStorage.setItem(progressStorageKey(), JSON.stringify(result.snapshot)); } catch { /* Keep this session's log. */ }
+  if (result.event) {
+    progressEffectNow.value = now;
+    progressBurst.value = true;
+    if (progressBurstTimer) clearTimeout(progressBurstTimer);
+    progressBurstTimer = setTimeout(() => { progressBurst.value = false; }, 3_600);
+  }
+}
 
 async function checkOfflineLessons(showResult: boolean) {
   try {

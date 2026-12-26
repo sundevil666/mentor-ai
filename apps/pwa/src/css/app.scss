@@ -876,6 +876,23 @@ body .q-menu {
 .level-trend:hover { border-color: var(--app-primary); }
 .level-trend:focus-visible { outline: 3px solid var(--app-primary); outline-offset: 2px; }
 .level-trend__checkpoint { background: #ffd86a; border-radius: 6px; color: #442d00; font-size: 0.8rem; margin-left: 5px; padding: 2px 6px; }
+.level-trend--growth { --progress-color: #21a35b; }
+.level-trend--regression { --progress-color: #e34f4f; }
+.level-trend--stagnation { --progress-color: #d29a21; }
+.level-trend--growth, .level-trend--regression, .level-trend--stagnation {
+  border-color: color-mix(in srgb, var(--progress-color) calc(var(--progress-glow) * 70%), var(--app-border));
+  box-shadow: 0 0 calc(var(--progress-glow) * 18px) color-mix(in srgb, var(--progress-color) calc(var(--progress-glow) * 65%), transparent);
+  transition: border-color 60s linear, box-shadow 60s linear;
+}
+.level-trend--burst { animation: level-trend-burst 900ms ease-out 3; }
+@keyframes level-trend-burst {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.075); box-shadow: 0 0 0 6px color-mix(in srgb, var(--progress-color) 45%, transparent), 0 0 26px var(--progress-color); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .level-trend--burst { animation: none; }
+  .level-trend--growth, .level-trend--regression, .level-trend--stagnation { transition: none; }
+}
 
 .q-dialog__inner--minimized > .level-progress-dialog {
   color: var(--app-text);
@@ -904,6 +921,16 @@ body .q-menu {
 .level-progress-dialog__details h3 { font-size: 1.13rem; line-height: 1.35; margin: 0 0 5px; }
 .level-progress-dialog__details p, .level-progress-dialog__note { font-size: 1.08rem; line-height: 1.55; margin: 0; }
 .level-progress-dialog__note { border-top: 1px solid var(--app-border); color: var(--app-muted-strong); margin-top: 20px; padding-top: 16px; }
+.level-progress-events { border-top: 1px solid var(--app-border); margin-top: 20px; padding-top: 16px; }
+.level-progress-events h3 { font-size: 1.2rem; margin: 0 0 10px; }
+.level-progress-events ol { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.level-progress-events li { align-items: baseline; border-left: 4px solid currentColor; display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 7px 10px; }
+.level-progress-events li span { color: var(--app-text); flex-basis: 100%; }
+.level-progress-events time { color: var(--app-muted-strong); }
+.level-progress-events__item--growth { color: #17834a; }
+.level-progress-events__item--regression { color: #c53737; }
+.level-progress-events__item--stagnation { color: #9c700d; }
+.level-progress-events p { font-size: 1.05rem; margin: 0; }
 .level-progress-checkpoint { background: color-mix(in srgb, var(--app-primary) 8%, var(--app-surface)); border: 1px solid var(--app-border); border-radius: var(--app-radius-sm); display: grid; gap: 12px; margin-top: 22px; padding: 18px; }
 .level-progress-checkpoint h3 { font-size: 1.25rem; line-height: 1.3; margin: 0; }
 .level-progress-checkpoint p { font-size: 1.05rem; line-height: 1.5; margin: 0; }
