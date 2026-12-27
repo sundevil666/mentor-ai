@@ -36,6 +36,30 @@ describe('cloud traffic boundaries', () => {
     assert.equal(JSON.parse(updates[0].params[2]).listeningSeconds, 90);
   });
 
+  it('acknowledges an already saved activity batch without rewriting its history', async () => {
+    const calls = [];
+    const event = {
+      id: 'activity-1', studentId: user.id, kind: 'reading', contentId: 'book-1', activeSeconds: 60,
+      sourceDeviceId: 'device-1', startedAt: '2026-12-01T10:00:00.000Z', endedAt: '2026-12-01T10:01:00.000Z',
+    };
+    const totals = {
+      grammarSeconds: 0, listeningSeconds: 0, speakingSeconds: 0, phrasesSeconds: 0,
+      audioSeconds: 0, readingSeconds: 60, vocabularySeconds: 0, totalSeconds: 60, updatedAt: event.endedAt,
+    };
+    pool.query = async (sql, params) => {
+      calls.push({ sql, params });
+      if (sql.includes("state->'learningActivityEvents'")) return { rows: [{
+        student_id: user.id, learning_activity_events: [event], learning_activity_totals: totals,
+        content_progress: [], statistics_snapshots: [],
+      }] };
+      return { rows: [], rowCount: 1 };
+    };
+    const result = await learningStateService.mergeLearningActivityEvents([event], user, totals);
+    assert.deepEqual(result.acknowledgedIds, [event.id]);
+    assert.equal(result.totals.readingSeconds, 60);
+    assert.equal(calls.some(({ sql }) => /UPDATE learning_states/.test(sql)), false);
+  });
+
   it('does not rewrite unchanged content progress on daily sync', async () => {
     const calls = [];
     const progress = {
@@ -53,6 +77,45 @@ describe('cloud traffic boundaries', () => {
     assert.equal(calls.some(({ sql }) => /UPDATE learning_states/.test(sql)), false);
     await learningStateService.mergeContentProgress([{ ...progress, position: 15, furthestPosition: 15, updatedAt: '2026-12-01T10:01:00.000Z' }], user);
     assert.equal(calls.filter(({ sql }) => /UPDATE learning_states/.test(sql)).length, 1);
+  });
+
+  it('acknowledges a retried film report without rewriting the report collection', async () => {
+    const calls = [];
+    const report = {
+      id: 'film-1', studentId: user.id, movieTitle: 'Arrival', watchedAt: '2026-12-01',
+      report: 'Connected speech was difficult.', sourceDeviceId: 'device-1',
+      createdAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z',
+    };
+    pool.query = async (sql, params) => {
+      calls.push({ sql, params });
+      if (sql.includes("state -> $2")) return { rows: [{ student_id: user.id, value: [report] }] };
+      return { rows: [], rowCount: 1 };
+    };
+    assert.deepEqual(await learningStateService.mergeMovieLearningReports([report], user), [report]);
+    assert.equal(calls.some(({ sql }) => /UPDATE learning_states/.test(sql)), false);
+    const updated = { ...report, report: 'I understood the dialogue better.', updatedAt: '2026-12-02T10:00:00.000Z' };
+    assert.deepEqual(await learningStateService.mergeMovieLearningReports([updated], user), [updated]);
+    assert.equal(calls.filter(({ sql }) => /UPDATE learning_states/.test(sql)).length, 1);
+  });
+
+  it('does not rewrite retained engagement and telemetry events on retry', async () => {
+    const calls = [];
+    const engagement = {
+      id: 'engagement-1', studentId: user.id, category: 'audio', contentId: 'audio-1',
+      type: 'started', sourceDeviceId: 'device-1', createdAt: '2026-12-01T10:00:00.000Z',
+    };
+    const telemetry = {
+      id: 'telemetry-1', studentId: user.id, sessionId: 'session-1', sourceDeviceId: 'device-1',
+      type: 'app-opened', severity: 'info', appVersion: '1', occurredAt: '2026-12-01T10:00:00.000Z',
+    };
+    pool.query = async (sql, params) => {
+      calls.push({ sql, params });
+      if (sql.includes("state -> $2")) return { rows: [{ student_id: user.id, value: params[1] === 'contentEngagementEvents' ? [engagement] : [telemetry] }] };
+      return { rows: [], rowCount: 1 };
+    };
+    await learningStateService.mergeContentEngagementEvents([engagement], user);
+    await learningStateService.mergeApplicationTelemetryEvents([telemetry], user);
+    assert.equal(calls.some(({ sql }) => /UPDATE learning_states/.test(sql)), false);
   });
 
   it('reads only requested state fields and never sends unrelated archives back in a patch', async () => {

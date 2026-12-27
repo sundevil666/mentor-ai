@@ -170,14 +170,15 @@ export const learningStateService = {
   async mergeContentEngagementEvents(incoming: ContentEngagementEvent[], user?: AuthenticatedUser) {
     const state = await learningStateRepository.readContentEngagementState(user);
     const merged = new Map(state.contentEngagementEvents.map((event) => [event.id, event]));
+    let changed = false;
 
     for (const candidate of incoming) {
       const safe = sanitizeContentEngagementEvent(candidate, state.studentId);
-      if (safe && !merged.has(safe.id)) merged.set(safe.id, safe);
+      if (safe && !merged.has(safe.id)) { merged.set(safe.id, safe); changed = true; }
     }
 
     const contentEngagementEvents = [...merged.values()].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
-    await learningStateRepository.writeContentEngagementEvents(contentEngagementEvents, user);
+    if (changed) await learningStateRepository.writeContentEngagementEvents(contentEngagementEvents, user);
     return contentEngagementEvents.filter((event) => event.studentId === state.studentId);
   },
 
@@ -198,22 +199,26 @@ export const learningStateService = {
     const merged = new Map(state.learningActivityEvents.map((event) => [event.id, event]));
     const learningActivityTotals = { ...state.learningActivityTotals };
     const acknowledgedIds: string[] = [];
+    let changed = false;
     for (const candidate of incoming) {
       const safe = sanitizeLearningActivityEvent(candidate, state.studentId);
       if (!safe) continue;
       acknowledgedIds.push(safe.id);
       if (!merged.has(safe.id)) {
         merged.set(safe.id, safe);
+        changed = true;
         learningActivityTotals[`${safe.kind}Seconds`] += safe.activeSeconds;
         learningActivityTotals.totalSeconds += safe.activeSeconds;
         if (!learningActivityTotals.updatedAt || safe.endedAt > learningActivityTotals.updatedAt) learningActivityTotals.updatedAt = safe.endedAt;
       }
     }
-    mergeActivityTotalsSnapshot(learningActivityTotals, totalsSnapshot);
+    changed = mergeActivityTotalsSnapshot(learningActivityTotals, totalsSnapshot) || changed;
     const learningActivityEvents = [...merged.values()]
       .sort((left, right) => left.endedAt.localeCompare(right.endedAt))
       .slice(-50_000);
-    await learningStateRepository.writeLearningActivityState(learningActivityEvents, learningActivityTotals, user);
+    if (changed || learningActivityEvents.length !== state.learningActivityEvents.length) {
+      await learningStateRepository.writeLearningActivityState(learningActivityEvents, learningActivityTotals, user);
+    }
     return { acknowledgedIds, totals: summarizeLearningActivity(learningActivityTotals, state.contentProgress, state.statisticsSnapshots) };
   },
 
@@ -244,14 +249,17 @@ export const learningStateService = {
   async mergeApplicationTelemetryEvents(incoming: ApplicationTelemetryEvent[], user?: AuthenticatedUser) {
     const state = await learningStateRepository.readApplicationTelemetryState(user);
     const merged = new Map(state.applicationTelemetryEvents.map((event) => [event.id, event]));
+    let changed = false;
     for (const candidate of incoming) {
       const safe = sanitizeApplicationTelemetryEvent(candidate, state.studentId);
-      if (safe && !merged.has(safe.id)) merged.set(safe.id, safe);
+      if (safe && !merged.has(safe.id)) { merged.set(safe.id, safe); changed = true; }
     }
     const applicationTelemetryEvents = [...merged.values()]
       .sort((left, right) => left.occurredAt.localeCompare(right.occurredAt))
       .slice(-10_000);
-    await learningStateRepository.writeApplicationTelemetryEvents(applicationTelemetryEvents, user);
+    if (changed || applicationTelemetryEvents.length !== state.applicationTelemetryEvents.length) {
+      await learningStateRepository.writeApplicationTelemetryEvents(applicationTelemetryEvents, user);
+    }
     return applicationTelemetryEvents;
   },
 
@@ -259,17 +267,23 @@ export const learningStateService = {
     const state = await learningStateRepository.readMovieLearningReportsState(user);
     const merged = new Map(state.movieLearningReports.map((report) => [report.id, report]));
     const accepted: MovieLearningReport[] = [];
+    let changed = false;
     for (const candidate of incoming) {
       const safe = sanitizeMovieLearningReport(candidate, state.studentId);
       if (!safe) continue;
       const current = merged.get(safe.id);
-      if (!current || safe.updatedAt >= current.updatedAt) merged.set(safe.id, safe);
+      if (!current || (safe.updatedAt >= current.updatedAt && !isDeepStrictEqual(current, safe))) {
+        merged.set(safe.id, safe);
+        changed = true;
+      }
       accepted.push(merged.get(safe.id)!);
     }
     const movieLearningReports = [...merged.values()]
       .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
       .slice(-2_000);
-    await learningStateRepository.writeMovieLearningReports(movieLearningReports, user);
+    if (changed || movieLearningReports.length !== state.movieLearningReports.length) {
+      await learningStateRepository.writeMovieLearningReports(movieLearningReports, user);
+    }
     return accepted;
   },
 
