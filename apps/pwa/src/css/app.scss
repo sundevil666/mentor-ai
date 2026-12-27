@@ -880,18 +880,27 @@ body .q-menu {
 .level-trend--regression { --progress-color: #e34f4f; }
 .level-trend--stagnation { --progress-color: #d29a21; }
 .level-trend--growth, .level-trend--regression, .level-trend--stagnation {
-  border-color: color-mix(in srgb, var(--progress-color) calc(var(--progress-glow) * 70%), var(--app-border));
-  box-shadow: 0 0 calc(var(--progress-glow) * 18px) color-mix(in srgb, var(--progress-color) calc(var(--progress-glow) * 65%), transparent);
-  transition: border-color 60s linear, box-shadow 60s linear;
+  background: linear-gradient(color-mix(in srgb, var(--progress-color) var(--momentum-tint), var(--app-surface)), color-mix(in srgb, var(--progress-color) var(--momentum-tint), var(--app-surface))) padding-box,
+    conic-gradient(var(--progress-color) var(--momentum-fill), color-mix(in srgb, var(--progress-color) 15%, var(--app-border)) 0) border-box;
+  border: 3px solid transparent;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--progress-color) var(--momentum-glow), transparent);
+  animation: level-trend-momentum var(--momentum-speed) ease-in-out infinite;
 }
-.level-trend--burst { animation: level-trend-burst 900ms ease-out 3; }
+.level-trend--growth:hover, .level-trend--regression:hover, .level-trend--stagnation:hover { border-color: transparent; }
+.level-trend--regression {
+  background: linear-gradient(color-mix(in srgb, var(--progress-color) var(--momentum-tint), var(--app-surface)), color-mix(in srgb, var(--progress-color) var(--momentum-tint), var(--app-surface))) padding-box,
+    conic-gradient(color-mix(in srgb, var(--progress-color) 15%, var(--app-border)) calc(100% - var(--momentum-fill)), var(--progress-color) 0) border-box;
+}
+.level-trend--burst { animation: level-trend-burst 900ms ease-out 3, level-trend-momentum var(--momentum-speed) ease-in-out infinite; }
+@keyframes level-trend-momentum {
+  50% { box-shadow: 0 0 22px color-mix(in srgb, var(--progress-color) var(--momentum-glow), transparent); }
+}
 @keyframes level-trend-burst {
   0%, 100% { transform: scale(1); }
   45% { transform: scale(1.075); box-shadow: 0 0 0 6px color-mix(in srgb, var(--progress-color) 45%, transparent), 0 0 26px var(--progress-color); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .level-trend--burst { animation: none; }
-  .level-trend--growth, .level-trend--regression, .level-trend--stagnation { transition: none; }
+  .level-trend--burst, .level-trend--growth, .level-trend--regression, .level-trend--stagnation { animation: none; }
 }
 
 .q-dialog__inner--minimized > .level-progress-dialog {
@@ -931,6 +940,7 @@ body .q-menu {
 .level-progress-events__item--regression { color: #c53737; }
 .level-progress-events__item--stagnation { color: #9c700d; }
 .level-progress-events p { font-size: 1.05rem; margin: 0; }
+.level-progress-events .level-progress-events__momentum { font-weight: 700; margin-bottom: 10px; }
 .level-progress-checkpoint { background: color-mix(in srgb, var(--app-primary) 8%, var(--app-surface)); border: 1px solid var(--app-border); border-radius: var(--app-radius-sm); display: grid; gap: 12px; margin-top: 22px; padding: 18px; }
 .level-progress-checkpoint h3 { font-size: 1.25rem; line-height: 1.3; margin: 0; }
 .level-progress-checkpoint p { font-size: 1.05rem; line-height: 1.5; margin: 0; }

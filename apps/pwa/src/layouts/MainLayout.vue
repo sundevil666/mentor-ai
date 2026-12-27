@@ -112,15 +112,15 @@
         </q-btn>
         <button
           class="level-trend header-level-trend"
-          :class="[progressEffectEvent && progressEffectStrengthValue > 0 ? `level-trend--${progressEffectEvent.kind}` : '', { 'level-trend--burst': progressBurst }]"
-          :style="{ '--progress-glow': progressEffectStrengthValue }"
+          :class="[progressEffectEvent ? `level-trend--${progressEffectEvent.kind}` : '', { 'level-trend--burst': progressBurst }]"
+          :style="{ '--momentum-fill': `${progressMomentumState.fillPercent}%`, '--momentum-glow': `${Math.min(75, 25 + progressMomentumState.streak * 12)}%`, '--momentum-tint': `${Math.min(20, 7 + progressMomentumState.streak * 3)}%`, '--momentum-speed': `${Math.max(1.7, 3.2 - progressMomentumState.streak * 0.35)}s` }"
           type="button"
-          :aria-label="`Открыть подробности прогресса: ${levelTrend.label}${forecastCheckpointState === 'none' ? '' : ` · ${forecastCheckpointShortLabel}`}`"
+          :aria-label="`Открыть подробности прогресса: ${levelTrend.label}${forecastCheckpointState === 'none' ? '' : ` · ${forecastCheckpointShortLabel}`}${progressEffectEvent ? ` · ${progressMomentumDescription}` : ''}`"
           @click="showLevelProgress = true"
         >
           <span>{{ levelTrend.label }}</span>
           <span v-if="forecastCheckpointState !== 'none'" class="level-trend__checkpoint">{{ forecastCheckpointShortLabel }}</span>
-          <q-tooltip>Открыть подробности прогресса</q-tooltip>
+          <q-tooltip>{{ progressEffectEvent ? progressMomentumDescription : 'Открыть подробности прогресса' }}</q-tooltip>
         </button>
         <q-btn class="learning-balance-button" aria-label="Open learning balance" color="primary" flat icon="balance" round :to="{ name: 'learning-balance' }">
           <q-tooltip>Learning balance</q-tooltip>
@@ -344,6 +344,7 @@
           </div>
           <section class="level-progress-events" aria-label="Последние изменения прогресса">
             <h3>Последние изменения</h3>
+            <p v-if="progressEffectEvent" class="level-progress-events__momentum">Ободок кнопки: {{ progressMomentumDescription.toLowerCase() }}.</p>
             <ol v-if="progressEvents.length">
               <li v-for="(event, index) in progressEvents" :key="`${event.at}-${index}`" :class="`level-progress-events__item--${event.kind}`">
                 <strong>{{ event.kind === 'growth' ? 'Рост' : event.kind === 'regression' ? 'Снижение' : 'Без изменений' }}</strong>
@@ -445,7 +446,7 @@ import { mentorDb } from 'src/services/indexed-db';
 import { calculateLevelJourney } from 'src/services/level-journey';
 import { applyForecastCalibration, buildForecastCheckpointPrompt, buildForecastReviewPrompt, forecastCheckpointStatus, forecastReviewStatus, parseForecastReviewReply } from 'src/services/level-forecast-review';
 import { loadForecastCalibration, storeForecastCalibration } from 'src/services/level-forecast-calibration';
-import { progressEffectStrength, progressSnapshot, updateProgressSnapshot, type ProgressEvent, type ProgressSnapshot } from 'src/services/level-progress-events';
+import { progressMomentum, progressSnapshot, updateProgressSnapshot, type ProgressEvent, type ProgressSnapshot } from 'src/services/level-progress-events';
 import {
   downloadGeneratedLessonOffline,
   downloadOfflineMedia,
@@ -506,7 +507,6 @@ const savingForecastReview = ref(false);
 const routeTransitionName = ref('route-slide-forward');
 const levelActivity = ref<LearningActivityTotals>({ grammarSeconds: 0, listeningSeconds: 0, speakingSeconds: 0, phrasesSeconds: 0, audioSeconds: 0, readingSeconds: 0, vocabularySeconds: 0, totalSeconds: 0, updatedAt: null });
 const levelTrendNow = ref(new Date());
-const progressEffectNow = ref(new Date());
 const levelActivityHistory = ref<LearningActivityEvent[]>([]);
 const levelMovieReports = ref<MovieLearningReport[]>([]);
 const progressEvents = ref<ProgressEvent[]>([]);
@@ -543,7 +543,12 @@ const suggestedLevelTrend = computed(() => calculateLevelJourney(appStore.studen
 const levelTrend = computed(() => applyForecastCalibration(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value,
   { events: levelActivityHistory.value, statistics: appStore.statisticsSnapshots, movies: levelMovieReports.value }));
 const progressEffectEvent = computed(() => progressEvents.value[0]);
-const progressEffectStrengthValue = computed(() => progressEffectStrength(progressEffectEvent.value, progressEffectNow.value));
+const progressMomentumState = computed(() => progressMomentum(progressEvents.value));
+const progressMomentumDescription = computed(() => progressMomentumState.value.kind === 'growth'
+  ? `Рост, разгон ${progressMomentumState.value.streak} из 4`
+  : progressMomentumState.value.kind === 'regression'
+    ? `Снижение, торможение ${progressMomentumState.value.streak} из 4`
+    : 'Прогноз пока без изменений');
 const forecastReviewState = computed(() => forecastReviewStatus(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value, suggestedLevelTrend.value));
 const forecastCheckpointState = computed(() => forecastCheckpointStatus(rawLevelTrend.value, levelTrend.value, forecastCalibration.value, levelTrendNow.value));
 const forecastCheckpointShortLabel = computed(() => forecastCheckpointState.value === 'mini-test' ? 'мини-тест'
@@ -730,10 +735,7 @@ async function handleHomeNavigation() {
 }
 
 onMounted(async () => {
-  levelTrendClock = setInterval(() => {
-    levelTrendNow.value = new Date();
-    progressEffectNow.value = levelTrendNow.value;
-  }, 60_000);
+  levelTrendClock = setInterval(() => { levelTrendNow.value = new Date(); }, 60_000);
   await cleanupExpiredOfflineLessons();
   unsubscribeOfflineLessonUpdates = subscribeOfflineLessonUpdates((nextState) => { offlineLessonState.value = nextState; });
   isPwaInstalled.value = isStandalonePwa();
@@ -809,10 +811,11 @@ watch(() => appStore.studentId, async () => {
 });
 watch(() => [levelTrend.value.progressPercent, levelTrend.value.daysRemaining, levelTrend.value.currentLevel,
   levelTrend.value.nextLevel, levelTrend.value.checkedExercises, levelTrend.value.movieReportCount,
-  levelActivity.value.updatedAt, forecastCalibration.value?.reviewedAt, levelTrendNow.value], () => {
+  levelActivity.value.totalSeconds, levelActivity.value.updatedAt, appStore.statisticsSnapshots.length,
+  forecastCalibration.value?.reviewedAt, levelTrendNow.value], () => {
   if (!progressTrackingReady.value) return;
   if (progressObservationTimer) clearTimeout(progressObservationTimer);
-  progressObservationTimer = setTimeout(observeProgress, 500);
+  progressObservationTimer = setTimeout(observeProgress, 1_200);
 });
 
 function progressStorageKey() { return `mentor-ai:progress-events:${appStore.studentId}`; }
@@ -826,6 +829,17 @@ function initializeProgressTracking() {
         && typeof parsed.lastChangeAt === 'string' && Array.isArray(parsed.events) && parsed.activity) saved = parsed;
     }
   } catch { /* Storage can be unavailable in private browsing. */ }
+  if (!saved) {
+    const latestLesson = appStore.latestStatistics;
+    const lessonAge = latestLesson ? Date.now() - Date.parse(latestLesson.createdAt) : NaN;
+    if (Number.isFinite(lessonAge) && lessonAge >= 0 && lessonAge < 10 * 60_000) {
+      saved = progressSnapshot(levelTrend.value, levelActivity.value, forecastCalibration.value?.reviewedAt ?? null,
+        new Date(), appStore.statisticsSnapshots.length);
+      saved.events = [{ kind: 'stagnation', at: latestLesson!.createdAt,
+        reason: 'Недавний урок; для сравнения ещё нет предыдущей точки',
+        progressPercent: saved.progressPercent, daysRemaining: saved.daysRemaining }];
+    }
+  }
   lastProgressSnapshot = saved;
   progressEvents.value = saved?.events.slice(0, 4) ?? [];
   progressTrackingReady.value = true;
@@ -834,14 +848,14 @@ function initializeProgressTracking() {
 function observeProgress() {
   if (!progressTrackingReady.value) return;
   const now = new Date();
-  const current = progressSnapshot(levelTrend.value, levelActivity.value, forecastCalibration.value?.reviewedAt ?? null, now);
+  const current = progressSnapshot(levelTrend.value, levelActivity.value, forecastCalibration.value?.reviewedAt ?? null,
+    now, appStore.statisticsSnapshots.length);
   const result = lastProgressSnapshot ? updateProgressSnapshot(lastProgressSnapshot, current, now)
     : { snapshot: current, event: null };
   lastProgressSnapshot = result.snapshot;
   progressEvents.value = result.snapshot.events;
   try { localStorage.setItem(progressStorageKey(), JSON.stringify(result.snapshot)); } catch { /* Keep this session's log. */ }
   if (result.event) {
-    progressEffectNow.value = now;
     progressBurst.value = true;
     if (progressBurstTimer) clearTimeout(progressBurstTimer);
     progressBurstTimer = setTimeout(() => { progressBurst.value = false; }, 3_600);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { progressEffectStrength, progressSnapshot, updateProgressSnapshot } from '../src/services/level-progress-events.js';
+import { progressMomentum, progressSnapshot, updateProgressSnapshot } from '../src/services/level-progress-events.js';
 import type { LevelJourney } from '../src/services/level-journey.js';
 import type { LearningActivityTotals } from '@mentor-ai/shared';
 
@@ -11,7 +11,7 @@ const journey: LevelJourney = { currentLevel: 'A2', nextLevel: 'B1', progressPer
 const activity: LearningActivityTotals = { grammarSeconds: 0, listeningSeconds: 0, speakingSeconds: 0,
   phrasesSeconds: 0, audioSeconds: 0, readingSeconds: 0, vocabularySeconds: 0, totalSeconds: 0, updatedAt: null };
 
-it('logs a reading gain once, then fades the header effect over one hour', () => {
+it('logs a reading gain once and keeps its direction visible', () => {
   const first = progressSnapshot(journey, activity, '2026-12-01', new Date('2026-12-02T10:00:00Z'));
   const next = progressSnapshot({ ...journey, progressPercent: 32.2, daysRemaining: 239.3 },
     { ...activity, readingSeconds: 1200 }, '2026-12-01', new Date('2026-12-02T10:20:00Z'));
@@ -19,8 +19,28 @@ it('logs a reading gain once, then fades the header effect over one hour', () =>
   assert.equal(result.event?.kind, 'growth');
   assert.match(result.event!.reason, /чтение, \+20 мин/);
   assert.equal(updateProgressSnapshot(result.snapshot, next, new Date('2026-12-02T10:21:00Z')).event, null);
-  assert.equal(progressEffectStrength(result.event!, new Date('2026-12-02T10:20:00Z')), 1);
-  assert.equal(progressEffectStrength(result.event!, new Date('2026-12-02T11:20:00Z')), 0);
+  assert.deepEqual(progressMomentum(result.snapshot.events), { kind: 'growth', streak: 1, fillPercent: 25 });
+});
+
+it('records a completed lesson even when displayed numbers did not move', () => {
+  const first = progressSnapshot(journey, activity, '2026-12-01', new Date('2026-12-02T10:00:00Z'), 10);
+  const next = progressSnapshot(journey, activity, '2026-12-01', new Date('2026-12-02T10:20:00Z'), 11);
+  const result = updateProgressSnapshot(first, next, new Date('2026-12-02T10:20:00Z'));
+  assert.equal(result.event?.kind, 'stagnation');
+  assert.match(result.event!.reason, /Урок завершён/);
+  assert.equal(updateProgressSnapshot(result.snapshot, next, new Date('2026-12-02T10:21:00Z')).event, null);
+});
+
+it('fills the directional ring as the same trend repeats and resets on a reversal', () => {
+  const first = progressSnapshot(journey, activity, '2026-12-01', new Date('2026-12-02T10:00:00Z'));
+  const one = updateProgressSnapshot(first, progressSnapshot({ ...journey, progressPercent: 32.1 }, activity,
+    '2026-12-01', new Date('2026-12-02T10:20:00Z')), new Date('2026-12-02T10:20:00Z'));
+  const two = updateProgressSnapshot(one.snapshot, progressSnapshot({ ...journey, progressPercent: 32.2 }, activity,
+    '2026-12-01', new Date('2026-12-02T10:30:00Z')), new Date('2026-12-02T10:30:00Z'));
+  assert.deepEqual(progressMomentum(two.snapshot.events), { kind: 'growth', streak: 2, fillPercent: 50 });
+  const reverse = updateProgressSnapshot(two.snapshot, progressSnapshot({ ...journey, progressPercent: 31 }, activity,
+    '2026-12-03', new Date('2026-12-03T10:30:00Z')), new Date('2026-12-03T10:30:00Z'));
+  assert.deepEqual(progressMomentum(reverse.snapshot.events), { kind: 'regression', streak: 1, fillPercent: 25 });
 });
 
 it('logs regression after a review and one stagnation event after seven days', () => {

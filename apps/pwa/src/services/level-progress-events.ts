@@ -15,6 +15,7 @@ export interface ProgressSnapshot {
   daysRemaining: number | null;
   activity: Pick<LearningActivityTotals, 'grammarSeconds' | 'listeningSeconds' | 'speakingSeconds' | 'phrasesSeconds' | 'audioSeconds' | 'readingSeconds' | 'vocabularySeconds'>;
   checkedExercises: number;
+  completedLessons: number;
   movieReportCount: number;
   reviewAt: string | null;
   lastChangeAt: string;
@@ -28,13 +29,15 @@ const labels: Record<typeof kinds[number], string> = {
 };
 const stagnationMs = 7 * 86_400_000;
 
-export function progressSnapshot(journey: LevelJourney, activity: LearningActivityTotals, reviewAt: string | null, now: Date): ProgressSnapshot {
+export function progressSnapshot(journey: LevelJourney, activity: LearningActivityTotals, reviewAt: string | null, now: Date,
+  completedLessons = 0): ProgressSnapshot {
   return {
     stage: `${journey.currentLevel}→${journey.nextLevel}`,
     progressPercent: journey.progressPercent,
     daysRemaining: journey.daysRemaining,
     activity: Object.fromEntries(kinds.map((kind) => [`${kind}Seconds`, activity[`${kind}Seconds`]])) as ProgressSnapshot['activity'],
     checkedExercises: journey.checkedExercises,
+    completedLessons,
     movieReportCount: journey.movieReportCount,
     reviewAt,
     lastChangeAt: now.toISOString(),
@@ -53,6 +56,10 @@ export function updateProgressSnapshot(previous: ProgressSnapshot, current: Prog
     const kind = direction > 0 ? 'growth' : 'regression';
     event = { kind, at: now.toISOString(), reason: describeChange(previous, current, kind),
       progressPercent: current.progressPercent, daysRemaining: current.daysRemaining };
+  } else if (current.completedLessons > (previous.completedLessons ?? current.completedLessons)) {
+    const count = current.completedLessons - (previous.completedLessons ?? 0);
+    event = { kind: 'stagnation', at: now.toISOString(), reason: `${count === 1 ? 'Урок завершён' : `Уроков завершено: ${count}`}; видимый прогноз пока не изменился`,
+      progressPercent: current.progressPercent, daysRemaining: current.daysRemaining };
   } else if (now.getTime() - Date.parse(previous.lastChangeAt) >= stagnationMs
     && previous.events[0]?.kind !== 'stagnation') {
     event = { kind: 'stagnation', at: now.toISOString(), reason: 'Показатель не менялся 7 дней',
@@ -66,6 +73,8 @@ function describeChange(previous: ProgressSnapshot, current: ProgressSnapshot, k
   if (previous.reviewAt !== current.reviewAt) return 'Корректировка прогноза после проверки с ИИ';
   if (kind === 'regression') return 'Прогноз пересчитан после обновления данных обучения';
   const exerciseDelta = current.checkedExercises - previous.checkedExercises;
+  const lessonDelta = current.completedLessons - (previous.completedLessons ?? current.completedLessons);
+  if (lessonDelta > 0) return `${lessonDelta === 1 ? 'Урок завершён' : `Уроков завершено: ${lessonDelta}`}${exerciseDelta > 0 ? `, заданий проверено: +${exerciseDelta}` : ''}`;
   if (exerciseDelta > 0) return `Проверено заданий: +${exerciseDelta}`;
   const movieDelta = current.movieReportCount - previous.movieReportCount;
   if (movieDelta > 0) return `Отчётов о фильмах: +${movieDelta}`;
@@ -75,8 +84,11 @@ function describeChange(previous: ProgressSnapshot, current: ProgressSnapshot, k
   return 'Обновились данные обучения';
 }
 
-export function progressEffectStrength(event: ProgressEvent | undefined, now: Date): number {
-  if (!event) return 0;
-  const elapsed = now.getTime() - Date.parse(event.at);
-  return Number.isFinite(elapsed) && elapsed >= 0 ? Math.max(0, 1 - elapsed / 3_600_000) : 0;
+export function progressMomentum(events: readonly ProgressEvent[]): { kind: ProgressEventKind | null; streak: number; fillPercent: number } {
+  const kind = events[0]?.kind ?? null;
+  if (!kind) return { kind: null, streak: 0, fillPercent: 0 };
+  if (kind === 'stagnation') return { kind, streak: 0, fillPercent: 15 };
+  const streak = Math.min(4, events.findIndex((event) => event.kind !== kind) < 0
+    ? events.length : events.findIndex((event) => event.kind !== kind));
+  return { kind, streak, fillPercent: streak * 25 };
 }
