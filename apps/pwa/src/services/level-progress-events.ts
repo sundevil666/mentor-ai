@@ -8,6 +8,7 @@ export interface ProgressEvent {
   reason: string;
   progressPercent: number;
   daysRemaining: number | null;
+  streak?: number;
 }
 export interface ProgressSnapshot {
   stage: string;
@@ -60,7 +61,8 @@ export function updateProgressSnapshot(previous: ProgressSnapshot, current: Prog
   if (direction !== 0) {
     const kind = direction > 0 ? 'growth' : 'regression';
     event = { kind, at: now.toISOString(), reason: describeChange(previous, current, kind),
-      progressPercent: current.progressPercent, daysRemaining: current.daysRemaining };
+      progressPercent: current.progressPercent, daysRemaining: current.daysRemaining,
+      streak: previous.events[0]?.kind === kind ? progressMomentum(previous.events).streak + 1 : 1 };
   } else if (current.completedLessons > (previous.completedLessons ?? current.completedLessons)) {
     const count = current.completedLessons - (previous.completedLessons ?? 0);
     event = { kind: 'stagnation', at: now.toISOString(), reason: `${count === 1 ? 'Урок завершён' : `Уроков завершено: ${count}`}; видимый прогноз пока не изменился`,
@@ -89,13 +91,24 @@ function describeChange(previous: ProgressSnapshot, current: ProgressSnapshot, k
   return 'Обновились данные обучения';
 }
 
-export function progressMomentum(events: readonly ProgressEvent[]): { kind: ProgressEventKind | null; streak: number; fillPercent: number } {
+export function progressMomentum(events: readonly ProgressEvent[]): { kind: ProgressEventKind | null; streak: number } {
   const kind = events[0]?.kind ?? null;
-  if (!kind) return { kind: null, streak: 0, fillPercent: 0 };
-  if (kind === 'stagnation') return { kind, streak: 0, fillPercent: 15 };
-  const streak = Math.min(4, events.findIndex((event) => event.kind !== kind) < 0
-    ? events.length : events.findIndex((event) => event.kind !== kind));
-  return { kind, streak, fillPercent: streak * 25 };
+  if (!kind) return { kind: null, streak: 0 };
+  if (kind === 'stagnation') return { kind, streak: 0 };
+  const firstDifferent = events.findIndex((event) => event.kind !== kind);
+  const legacyStreak = firstDifferent < 0 ? events.length : firstDifferent;
+  return { kind, streak: Math.max(1, events[0]?.streak ?? legacyStreak) };
+}
+
+export function progressRingPercent(progressPercent: number): number {
+  return Math.max(0, Math.min(progressPercent >= 100 ? 100 : 99, Math.round(progressPercent)));
+}
+
+export function progressTrailPositions(progressPercent: number, kind: ProgressEventKind | null): number[] {
+  if (!kind || kind === 'stagnation') return [];
+  const point = progressRingPercent(progressPercent);
+  const offsets = kind === 'growth' ? [-6, -4, -2] : [6, 4, 2];
+  return offsets.map((offset) => (point + offset + 100) % 100);
 }
 
 export function holdReviewedJourney(current: LevelJourney, previous: LevelJourney, sameReview: boolean): LevelJourney {

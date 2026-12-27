@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { holdReviewedJourney, progressMomentum, progressSnapshot, updateProgressSnapshot } from '../src/services/level-progress-events.js';
+import { holdReviewedJourney, progressMomentum, progressRingPercent, progressSnapshot, progressTrailPositions, updateProgressSnapshot } from '../src/services/level-progress-events.js';
 import type { LevelJourney } from '../src/services/level-journey.js';
 import type { LearningActivityTotals } from '@mentor-ai/shared';
 
@@ -19,7 +19,7 @@ it('logs a reading gain once and keeps its direction visible', () => {
   assert.equal(result.event?.kind, 'growth');
   assert.match(result.event!.reason, /чтение, \+20 мин/);
   assert.equal(updateProgressSnapshot(result.snapshot, next, new Date('2026-12-02T10:21:00Z')).event, null);
-  assert.deepEqual(progressMomentum(result.snapshot.events), { kind: 'growth', streak: 1, fillPercent: 25 });
+  assert.deepEqual(progressMomentum(result.snapshot.events), { kind: 'growth', streak: 1 });
 });
 
 it('records a completed lesson even when displayed numbers did not move', () => {
@@ -31,16 +31,33 @@ it('records a completed lesson even when displayed numbers did not move', () => 
   assert.equal(updateProgressSnapshot(result.snapshot, next, new Date('2026-12-02T10:21:00Z')).event, null);
 });
 
-it('fills the directional ring as the same trend repeats and resets on a reversal', () => {
+it('counts each event in a directional series and resets on a reversal', () => {
   const first = progressSnapshot(journey, activity, '2026-12-01', new Date('2026-12-02T10:00:00Z'));
   const one = updateProgressSnapshot(first, progressSnapshot({ ...journey, progressPercent: 32.1 }, activity,
     '2026-12-01', new Date('2026-12-02T10:20:00Z')), new Date('2026-12-02T10:20:00Z'));
   const two = updateProgressSnapshot(one.snapshot, progressSnapshot({ ...journey, progressPercent: 32.2 }, activity,
     '2026-12-01', new Date('2026-12-02T10:30:00Z')), new Date('2026-12-02T10:30:00Z'));
-  assert.deepEqual(progressMomentum(two.snapshot.events), { kind: 'growth', streak: 2, fillPercent: 50 });
+  assert.deepEqual(progressMomentum(two.snapshot.events), { kind: 'growth', streak: 2 });
   const reverse = updateProgressSnapshot(two.snapshot, progressSnapshot({ ...journey, progressPercent: 31 }, activity,
     '2026-12-03', new Date('2026-12-03T10:30:00Z')), new Date('2026-12-03T10:30:00Z'));
-  assert.deepEqual(progressMomentum(reverse.snapshot.events), { kind: 'regression', streak: 1, fillPercent: 25 });
+  assert.deepEqual(progressMomentum(reverse.snapshot.events), { kind: 'regression', streak: 1 });
+});
+
+it('keeps counting beyond four events while the ring moves in single percent steps', () => {
+  const recent = [{ kind: 'growth' as const, streak: 7, at: '2026-12-03', reason: '', progressPercent: 32,
+    daysRemaining: 240 }];
+  assert.deepEqual(progressMomentum(recent), { kind: 'growth', streak: 7 });
+  const previous = progressSnapshot(journey, activity, '2026-12-01', new Date('2026-12-03T10:00:00Z'));
+  previous.events = recent;
+  const next = progressSnapshot({ ...journey, progressPercent: 32.1, daysRemaining: 239.9 }, activity,
+    '2026-12-01', new Date('2026-12-03T10:10:00Z'));
+  assert.equal(updateProgressSnapshot(previous, next, new Date('2026-12-03T10:10:00Z')).event?.streak, 8);
+  assert.equal(progressRingPercent(32.4), 32);
+  assert.equal(progressRingPercent(32.6), 33);
+  assert.deepEqual(progressTrailPositions(32, 'growth'), [26, 28, 30]);
+  assert.deepEqual(progressTrailPositions(32, 'regression'), [38, 36, 34]);
+  assert.deepEqual(progressTrailPositions(2, 'growth'), [96, 98, 0]);
+  assert.deepEqual(progressTrailPositions(32, 'stagnation'), []);
 });
 
 it('logs regression after a review and one stagnation event after seven days', () => {
@@ -65,7 +82,7 @@ it('ignores a temporary loss of reading evidence until the same review catches u
   const ignored = updateProgressSnapshot(first, incomplete, new Date('2026-12-02T10:01:00Z'));
   assert.equal(ignored.event, null);
   assert.equal(ignored.snapshot, first);
-  assert.deepEqual(progressMomentum(ignored.snapshot.events), { kind: 'growth', streak: 1, fillPercent: 25 });
+  assert.deepEqual(progressMomentum(ignored.snapshot.events), { kind: 'growth', streak: 1 });
   const held = holdReviewedJourney(journey, { ...journey, progressPercent: 32.2, daysRemaining: 239.3 }, true);
   assert.equal(held.daysRemaining, 239.3);
   assert.equal(held.progressPercent, 32.2);

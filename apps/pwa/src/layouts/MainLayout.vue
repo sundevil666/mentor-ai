@@ -113,11 +113,27 @@
         <button
           class="level-trend header-level-trend"
           :class="[progressEffectEvent ? `level-trend--${progressEffectEvent.kind}` : '', { 'level-trend--burst': progressBurst }]"
-          :style="{ '--momentum-fill': `${progressMomentumState.fillPercent}%`, '--momentum-glow': `${Math.min(75, 25 + progressMomentumState.streak * 12)}%`, '--momentum-tint': `${Math.min(20, 7 + progressMomentumState.streak * 3)}%`, '--momentum-speed': `${Math.max(1.7, 3.2 - progressMomentumState.streak * 0.35)}s` }"
+          :style="{ '--momentum-glow': `${Math.min(75, 20 + progressMomentumState.streak * 5)}%`, '--momentum-tint': `${Math.min(20, 6 + progressMomentumState.streak)}%`, '--momentum-speed': `${Math.max(1.7, 3.2 - progressMomentumState.streak * 0.1)}s` }"
           type="button"
           :aria-label="`Открыть подробности прогресса: ${levelTrend.label}${forecastCheckpointState === 'none' ? '' : ` · ${forecastCheckpointShortLabel}`}${progressEffectEvent ? ` · ${progressMomentumDescription}` : ''}`"
           @click="showLevelProgress = true"
         >
+          <svg class="level-trend__ring" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+            <rect class="level-trend__ring-base" x="1.5" y="1.5" width="97" height="29" rx="6" pathLength="100" />
+            <rect
+              v-if="progressRingValue > 0" class="level-trend__ring-fill" x="1.5" y="1.5" width="97" height="29" rx="6" pathLength="100"
+              :stroke-dasharray="`${progressRingValue} 100`" />
+            <template v-if="progressEffectEvent">
+              <rect
+                v-for="(position, index) in progressTrail" :key="index" class="level-trend__ring-trail"
+                :class="[`level-trend__ring-trail--${index + 1}`, { 'level-trend__ring-trail--inactive': index < 3 - progressTrailActiveCount }]"
+                x="1.5" y="1.5" width="97" height="29" rx="6" pathLength="100"
+                stroke-dasharray="1 99" :stroke-dashoffset="-position" />
+              <rect
+                class="level-trend__ring-point" x="1.5" y="1.5" width="97" height="29" rx="6" pathLength="100"
+                stroke-dasharray="1.8 98.2" :stroke-dashoffset="-progressRingValue" />
+            </template>
+          </svg>
           <span>{{ levelTrend.label }}</span>
           <span v-if="forecastCheckpointState !== 'none'" class="level-trend__checkpoint">{{ forecastCheckpointShortLabel }}</span>
           <q-tooltip>{{ progressEffectEvent ? progressMomentumDescription : 'Открыть подробности прогресса' }}</q-tooltip>
@@ -344,7 +360,7 @@
           </div>
           <section class="level-progress-events" aria-label="Последние изменения прогресса">
             <h3>Последние изменения</h3>
-            <p v-if="progressEffectEvent" class="level-progress-events__momentum">Ободок кнопки: {{ progressMomentumDescription.toLowerCase() }}.</p>
+            <p class="level-progress-events__momentum">Ободок кнопки показывает {{ progressRingValue }}% пути. {{ progressEffectEvent ? `${progressMomentumDescription}. Три штриха позади отметки означают рост, впереди — снижение.` : 'Штрихи появятся после изменения прогноза.' }}</p>
             <ol v-if="progressEvents.length">
               <li v-for="(event, index) in progressEvents" :key="`${event.at}-${index}`" :class="`level-progress-events__item--${event.kind}`">
                 <strong>{{ event.kind === 'growth' ? 'Рост' : event.kind === 'regression' ? 'Снижение' : 'Без изменений' }}</strong>
@@ -446,7 +462,7 @@ import { mentorDb } from 'src/services/indexed-db';
 import { calculateLevelJourney } from 'src/services/level-journey';
 import { applyForecastCalibration, buildForecastCheckpointPrompt, buildForecastReviewPrompt, forecastCheckpointStatus, forecastReviewStatus, parseForecastReviewReply } from 'src/services/level-forecast-review';
 import { loadForecastCalibration, storeForecastCalibration } from 'src/services/level-forecast-calibration';
-import { holdReviewedJourney, progressMomentum, progressSnapshot, updateProgressSnapshot, type ProgressEvent, type ProgressSnapshot } from 'src/services/level-progress-events';
+import { holdReviewedJourney, progressMomentum, progressRingPercent, progressSnapshot, progressTrailPositions, updateProgressSnapshot, type ProgressEvent, type ProgressSnapshot } from 'src/services/level-progress-events';
 import {
   downloadGeneratedLessonOffline,
   downloadOfflineMedia,
@@ -551,10 +567,13 @@ watch([calculatedLevelTrend, forecastCalibration, () => appStore.studentId], ([c
 }, { immediate: true });
 const progressEffectEvent = computed(() => progressEvents.value[0]);
 const progressMomentumState = computed(() => progressMomentum(progressEvents.value));
+const progressRingValue = computed(() => progressRingPercent(levelTrend.value.progressPercent));
+const progressTrail = computed(() => progressTrailPositions(progressRingValue.value, progressMomentumState.value.kind));
+const progressTrailActiveCount = computed(() => Math.min(3, progressMomentumState.value.streak));
 const progressMomentumDescription = computed(() => progressMomentumState.value.kind === 'growth'
-  ? `Рост, разгон ${progressMomentumState.value.streak} из 4`
+  ? `Рост, серия ${progressMomentumState.value.streak}`
   : progressMomentumState.value.kind === 'regression'
-    ? `Снижение, торможение ${progressMomentumState.value.streak} из 4`
+    ? `Снижение, серия ${progressMomentumState.value.streak}`
     : 'Прогноз пока без изменений');
 const forecastReviewState = computed(() => forecastReviewStatus(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value, suggestedLevelTrend.value));
 const forecastCheckpointState = computed(() => forecastCheckpointStatus(rawLevelTrend.value, levelTrend.value, forecastCalibration.value, levelTrendNow.value));

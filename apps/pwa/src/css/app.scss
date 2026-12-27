@@ -862,7 +862,7 @@ body .q-menu {
   appearance: none;
   align-items: center;
   background: var(--app-surface);
-  border: 1px solid var(--app-border);
+  border: 3px solid transparent;
   border-radius: var(--app-radius-sm);
   color: var(--app-text);
   cursor: pointer;
@@ -871,25 +871,31 @@ body .q-menu {
   gap: 3px;
   min-height: 30px;
   padding: 4px 9px;
+  position: relative;
+  --progress-color: var(--app-primary);
 }
 
-.level-trend:hover { border-color: var(--app-primary); }
+.level-trend > span { position: relative; }
+.level-trend__ring { height: 100%; inset: 0; overflow: visible; pointer-events: none; position: absolute; width: 100%; }
+.level-trend__ring rect { fill: none; vector-effect: non-scaling-stroke; }
+.level-trend__ring-base { stroke: var(--app-border); stroke-width: 2; }
+.level-trend__ring-fill { stroke: var(--progress-color); stroke-linecap: round; stroke-width: 3; }
+.level-trend__ring-trail { stroke: var(--progress-color); stroke-linecap: round; }
+.level-trend__ring-trail--1 { opacity: 0.4; stroke-width: 3; }
+.level-trend__ring-trail--2 { opacity: 0.7; stroke-width: 4; }
+.level-trend__ring-trail--3 { opacity: 1; stroke-width: 5; }
+.level-trend__ring-trail--inactive { opacity: 0.12; }
+.level-trend__ring-point { stroke: var(--progress-color); stroke-linecap: round; stroke-width: 5; }
+.level-trend:hover .level-trend__ring-base { stroke: var(--app-primary); }
 .level-trend:focus-visible { outline: 3px solid var(--app-primary); outline-offset: 2px; }
 .level-trend__checkpoint { background: #ffd86a; border-radius: 6px; color: #442d00; font-size: 0.8rem; margin-left: 5px; padding: 2px 6px; }
 .level-trend--growth { --progress-color: #21a35b; }
 .level-trend--regression { --progress-color: #e34f4f; }
 .level-trend--stagnation { --progress-color: #d29a21; }
 .level-trend--growth, .level-trend--regression, .level-trend--stagnation {
-  background: linear-gradient(color-mix(in srgb, var(--progress-color) var(--momentum-tint), var(--app-surface)), color-mix(in srgb, var(--progress-color) var(--momentum-tint), var(--app-surface))) padding-box,
-    conic-gradient(var(--progress-color) var(--momentum-fill), color-mix(in srgb, var(--progress-color) 15%, var(--app-border)) 0) border-box;
-  border: 3px solid transparent;
+  background: color-mix(in srgb, var(--progress-color) var(--momentum-tint), var(--app-surface));
   box-shadow: 0 0 12px color-mix(in srgb, var(--progress-color) var(--momentum-glow), transparent);
   animation: level-trend-momentum var(--momentum-speed) ease-in-out infinite;
-}
-.level-trend--growth:hover, .level-trend--regression:hover, .level-trend--stagnation:hover { border-color: transparent; }
-.level-trend--regression {
-  background: linear-gradient(color-mix(in srgb, var(--progress-color) var(--momentum-tint), var(--app-surface)), color-mix(in srgb, var(--progress-color) var(--momentum-tint), var(--app-surface))) padding-box,
-    conic-gradient(color-mix(in srgb, var(--progress-color) 15%, var(--app-border)) calc(100% - var(--momentum-fill)), var(--progress-color) 0) border-box;
 }
 .level-trend--burst { animation: level-trend-burst 900ms ease-out 3, level-trend-momentum var(--momentum-speed) ease-in-out infinite; }
 @keyframes level-trend-momentum {
