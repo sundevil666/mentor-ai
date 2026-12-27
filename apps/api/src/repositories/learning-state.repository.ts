@@ -455,6 +455,12 @@ export const learningStateRepository = {
     await learningStateRepository.write({ ...state, learningActivityEvents, learningActivityTotals }, user);
   },
 
+  async writeLearningActivityTotals(totals: LearningActivityTotals, user?: AuthenticatedUser): Promise<void> {
+    if (await writeDatabaseStateSlice('learningActivityTotals', totals, user)) return;
+    const state = await learningStateRepository.read(user);
+    await learningStateRepository.write({ ...state, learningActivityTotals: totals }, user);
+  },
+
   async readReadingResumeState(user?: AuthenticatedUser): Promise<{
     studentId: string;
     contentProgress: ContentProgress[];

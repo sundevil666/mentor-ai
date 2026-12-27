@@ -10,6 +10,51 @@ const pool = getPostgresPool();
 const user = { id: 'traffic-user', email: 'test@example.com', displayName: 'Test' };
 
 describe('cloud traffic boundaries', () => {
+  it('does not transfer or rewrite activity history when a sync has no new events', async () => {
+    const calls = [];
+    const totals = {
+      grammarSeconds: 0, listeningSeconds: 60, speakingSeconds: 0, phrasesSeconds: 0,
+      audioSeconds: 0, readingSeconds: 0, vocabularySeconds: 0, totalSeconds: 60, updatedAt: null,
+    };
+    pool.query = async (sql, params) => {
+      calls.push({ sql, params });
+      if (sql.includes("state->'learningActivityTotals'")) {
+        return { rows: [{ learning_activity_totals: totals, content_progress: [], statistics_snapshots: [] }] };
+      }
+      return { rows: [], rowCount: 1 };
+    };
+    const unchanged = await learningStateService.mergeLearningActivityEvents([], user, totals);
+    assert.deepEqual(unchanged.acknowledgedIds, []);
+    assert.equal(unchanged.totals.listeningSeconds, 60);
+    assert.equal(calls.some(({ sql }) => /UPDATE learning_states/.test(sql)), false);
+    assert.equal(calls.some(({ sql }) => sql.includes("state->'learningActivityEvents'")), false);
+
+    await learningStateService.mergeLearningActivityEvents([], user, { ...totals, listeningSeconds: 90 });
+    const updates = calls.filter(({ sql }) => /UPDATE learning_states/.test(sql));
+    assert.equal(updates.length, 1);
+    assert.equal(updates[0].params[1], 'learningActivityTotals');
+    assert.equal(JSON.parse(updates[0].params[2]).listeningSeconds, 90);
+  });
+
+  it('does not rewrite unchanged content progress on daily sync', async () => {
+    const calls = [];
+    const progress = {
+      id: 'reading:book-1', studentId: user.id, category: 'reading', contentId: 'book-1',
+      position: 12, furthestPosition: 12, completed: false, updatedAt: '2026-12-01T10:00:00.000Z',
+      sourceDeviceId: 'device-1',
+    };
+    pool.query = async (sql, params) => {
+      calls.push({ sql, params });
+      if (sql.includes("state->'contentProgress'")) return { rows: [{ student_id: user.id, content_progress: [progress] }] };
+      return { rows: [], rowCount: 1 };
+    };
+    const sameProgress = Object.fromEntries(Object.entries(progress).reverse());
+    assert.deepEqual(await learningStateService.mergeContentProgress([sameProgress], user), [progress]);
+    assert.equal(calls.some(({ sql }) => /UPDATE learning_states/.test(sql)), false);
+    await learningStateService.mergeContentProgress([{ ...progress, position: 15, furthestPosition: 15, updatedAt: '2026-12-01T10:01:00.000Z' }], user);
+    assert.equal(calls.filter(({ sql }) => /UPDATE learning_states/.test(sql)).length, 1);
+  });
+
   it('reads only requested state fields and never sends unrelated archives back in a patch', async () => {
     const calls = [];
     pool.query = async (sql, params) => {

@@ -27,6 +27,7 @@ import {
   type SynchronizationAcknowledgement,
   type TeacherMemory,
 } from '@mentor-ai/shared';
+import { isDeepStrictEqual } from 'node:util';
 import { config } from '../config/env.js';
 import { learningStateRepository } from '../repositories/learning-state.repository.js';
 import { privateLessonRepository } from '../repositories/private-lesson.repository.js';
@@ -120,16 +121,21 @@ export const learningStateService = {
   async mergeContentProgress(incoming: ContentProgress[], user?: AuthenticatedUser) {
     const state = await learningStateRepository.readContentProgressState(user);
     const merged = new Map(state.contentProgress.map((progress) => [progress.id, progress]));
+    let changed = false;
 
     for (const candidate of incoming) {
       if (candidate.studentId !== state.studentId || !candidate.contentId || !Number.isFinite(candidate.position)) continue;
       const safe = sanitizeContentProgress(candidate);
       const current = merged.get(safe.id);
-      merged.set(safe.id, current ? mergeProgress(current, safe) : safe);
+      const next = current ? mergeProgress(current, safe) : safe;
+      if (!current || !isDeepStrictEqual(current, JSON.parse(JSON.stringify(next)))) {
+        merged.set(safe.id, next);
+        changed = true;
+      }
     }
 
     const contentProgress = [...merged.values()];
-    await learningStateRepository.writeContentProgress(contentProgress, user);
+    if (changed) await learningStateRepository.writeContentProgress(contentProgress, user);
     return contentProgress;
   },
 
@@ -180,6 +186,14 @@ export const learningStateService = {
     user?: AuthenticatedUser,
     totalsSnapshot?: Partial<LearningActivityTotals>,
   ) {
+    if (incoming.length === 0) {
+      const state = await learningStateRepository.readLearningActivitySummary(user);
+      const totals = { ...state.learningActivityTotals };
+      if (mergeActivityTotalsSnapshot(totals, totalsSnapshot)) {
+        await learningStateRepository.writeLearningActivityTotals(totals, user);
+      }
+      return { acknowledgedIds: [], totals: summarizeLearningActivity(totals, state.contentProgress, state.statisticsSnapshots) };
+    }
     const state = await learningStateRepository.readLearningActivityState(user);
     const merged = new Map(state.learningActivityEvents.map((event) => [event.id, event]));
     const learningActivityTotals = { ...state.learningActivityTotals };
@@ -195,26 +209,7 @@ export const learningStateService = {
         if (!learningActivityTotals.updatedAt || safe.endedAt > learningActivityTotals.updatedAt) learningActivityTotals.updatedAt = safe.endedAt;
       }
     }
-    if (totalsSnapshot && typeof totalsSnapshot === 'object') {
-      for (const kind of learningActivityKinds) {
-        const value = totalsSnapshot[`${kind}Seconds`];
-        if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
-          learningActivityTotals[`${kind}Seconds`] = Math.max(
-            learningActivityTotals[`${kind}Seconds`],
-            Math.round(value),
-          );
-        }
-      }
-      if (totalsSnapshot.updatedAt && Number.isFinite(Date.parse(totalsSnapshot.updatedAt))) {
-        if (!learningActivityTotals.updatedAt || totalsSnapshot.updatedAt > learningActivityTotals.updatedAt) {
-          learningActivityTotals.updatedAt = totalsSnapshot.updatedAt;
-        }
-      }
-      learningActivityTotals.totalSeconds = learningActivityKinds.reduce(
-        (sum, kind) => sum + learningActivityTotals[`${kind}Seconds`],
-        0,
-      );
-    }
+    mergeActivityTotalsSnapshot(learningActivityTotals, totalsSnapshot);
     const learningActivityEvents = [...merged.values()]
       .sort((left, right) => left.endedAt.localeCompare(right.endedAt))
       .slice(-50_000);
@@ -606,6 +601,26 @@ function sanitizeLearningActivityEvent(candidate: LearningActivityEvent, student
     || Number.isNaN(Date.parse(candidate.startedAt)) || Number.isNaN(Date.parse(candidate.endedAt))
     || typeof candidate.sourceDeviceId !== 'string') return null;
   return { ...candidate, activeSeconds: Math.round(candidate.activeSeconds) };
+}
+
+function mergeActivityTotalsSnapshot(totals: LearningActivityTotals, snapshot?: Partial<LearningActivityTotals>): boolean {
+  if (!snapshot || typeof snapshot !== 'object') return false;
+  let changed = false;
+  for (const kind of learningActivityKinds) {
+    const key = `${kind}Seconds` as const;
+    const value = snapshot[key];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) continue;
+    const next = Math.max(totals[key], Math.round(value));
+    if (next !== totals[key]) { totals[key] = next; changed = true; }
+  }
+  if (snapshot.updatedAt && Number.isFinite(Date.parse(snapshot.updatedAt))
+    && (!totals.updatedAt || snapshot.updatedAt > totals.updatedAt)) {
+    totals.updatedAt = snapshot.updatedAt;
+    changed = true;
+  }
+  const totalSeconds = learningActivityKinds.reduce((sum, kind) => sum + totals[`${kind}Seconds`], 0);
+  if (totals.totalSeconds !== totalSeconds) { totals.totalSeconds = totalSeconds; changed = true; }
+  return changed;
 }
 
 function summarizeLearningActivity(
