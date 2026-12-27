@@ -862,7 +862,7 @@ body .q-menu {
   appearance: none;
   align-items: center;
   background: var(--app-surface);
-  border: 3px solid transparent;
+  border: 1px solid var(--app-border);
   border-radius: var(--app-radius-sm);
   color: var(--app-text);
   cursor: pointer;
@@ -870,23 +870,21 @@ body .q-menu {
   font-weight: 700;
   gap: 3px;
   min-height: 30px;
-  padding: 4px 9px;
+  padding: 4px 9px 10px;
   position: relative;
   --progress-color: var(--app-primary);
 }
 
-.level-trend > span { position: relative; }
-.level-trend__ring { height: 100%; inset: 0; overflow: visible; pointer-events: none; position: absolute; width: 100%; }
-.level-trend__ring rect { fill: none; vector-effect: non-scaling-stroke; }
-.level-trend__ring-base { stroke: var(--app-border); stroke-width: 2; }
-.level-trend__ring-fill { stroke: var(--progress-color); stroke-linecap: round; stroke-width: 3; }
-.level-trend__ring-trail { stroke: var(--progress-color); stroke-linecap: round; }
-.level-trend__ring-trail--1 { opacity: 0.4; stroke-width: 3; }
-.level-trend__ring-trail--2 { opacity: 0.7; stroke-width: 4; }
-.level-trend__ring-trail--3 { opacity: 1; stroke-width: 5; }
-.level-trend__ring-trail--inactive { opacity: 0.12; }
-.level-trend__ring-point { stroke: var(--progress-color); stroke-linecap: round; stroke-width: 5; }
-.level-trend:hover .level-trend__ring-base { stroke: var(--app-primary); }
+.level-trend > span:not(.level-trend__track) { position: relative; }
+.level-trend__track { background: var(--app-border); border-radius: 2px; bottom: 1px; height: 3px; left: 3px; pointer-events: none; position: absolute; right: 3px; }
+.level-trend__track-fill { background: var(--progress-color); border-radius: inherit; height: 100%; left: 0; position: absolute; top: 0; }
+.level-trend__track-step { background: var(--progress-color); border-radius: 2px; bottom: 0; position: absolute; transform: translateX(-50%); width: 3px; }
+.level-trend__track-step--1 { height: 5px; opacity: 0.4; }
+.level-trend__track-step--2 { height: 7px; opacity: 0.7; }
+.level-trend__track-step--3 { height: 9px; opacity: 1; }
+.level-trend__track-step--inactive { opacity: 0.12; }
+.level-trend__track-point { background: var(--progress-color); border: 1px solid var(--app-surface); border-radius: 50%; bottom: -3px; height: 9px; position: absolute; transform: translateX(-50%); width: 9px; }
+.level-trend:hover { border-color: var(--app-primary); }
 .level-trend:focus-visible { outline: 3px solid var(--app-primary); outline-offset: 2px; }
 .level-trend__checkpoint { background: #ffd86a; border-radius: 6px; color: #442d00; font-size: 0.8rem; margin-left: 5px; padding: 2px 6px; }
 .level-trend--growth { --progress-color: #21a35b; }

@@ -107,8 +107,10 @@ export function progressRingPercent(progressPercent: number): number {
 export function progressTrailPositions(progressPercent: number, kind: ProgressEventKind | null): number[] {
   if (!kind || kind === 'stagnation') return [];
   const point = progressRingPercent(progressPercent);
-  const offsets = kind === 'growth' ? [-6, -4, -2] : [6, 4, 2];
-  return offsets.map((offset) => (point + offset + 100) % 100);
+  const room = kind === 'growth' ? point : 100 - point;
+  const step = Math.min(3, room / 3);
+  const direction = kind === 'growth' ? -1 : 1;
+  return [3, 2, 1].map((distance) => Math.round((point + direction * step * distance) * 10) / 10);
 }
 
 export function holdReviewedJourney(current: LevelJourney, previous: LevelJourney, sameReview: boolean): LevelJourney {

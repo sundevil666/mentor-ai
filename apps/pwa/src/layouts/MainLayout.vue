@@ -118,22 +118,14 @@
           :aria-label="`Открыть подробности прогресса: ${levelTrend.label}${forecastCheckpointState === 'none' ? '' : ` · ${forecastCheckpointShortLabel}`}${progressEffectEvent ? ` · ${progressMomentumDescription}` : ''}`"
           @click="showLevelProgress = true"
         >
-          <svg class="level-trend__ring" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
-            <rect class="level-trend__ring-base" x="1.5" y="1.5" width="97" height="29" rx="6" pathLength="100" />
-            <rect
-              v-if="progressRingValue > 0" class="level-trend__ring-fill" x="1.5" y="1.5" width="97" height="29" rx="6" pathLength="100"
-              :stroke-dasharray="`${progressRingValue} 100`" />
-            <template v-if="progressEffectEvent">
-              <rect
-                v-for="(position, index) in progressTrail" :key="index" class="level-trend__ring-trail"
-                :class="[`level-trend__ring-trail--${index + 1}`, { 'level-trend__ring-trail--inactive': index < 3 - progressTrailActiveCount }]"
-                x="1.5" y="1.5" width="97" height="29" rx="6" pathLength="100"
-                stroke-dasharray="1 99" :stroke-dashoffset="-position" />
-              <rect
-                class="level-trend__ring-point" x="1.5" y="1.5" width="97" height="29" rx="6" pathLength="100"
-                stroke-dasharray="1.8 98.2" :stroke-dashoffset="-progressRingValue" />
-            </template>
-          </svg>
+          <span class="level-trend__track" aria-hidden="true">
+            <span class="level-trend__track-fill" :style="{ width: `${progressRingValue}%` }" />
+            <span
+              v-for="(position, index) in progressTrail" :key="index" class="level-trend__track-step"
+              :class="[`level-trend__track-step--${index + 1}`, { 'level-trend__track-step--inactive': index < 3 - progressTrailActiveCount }]"
+              :style="{ left: `${position}%` }" />
+            <span class="level-trend__track-point" :style="{ left: `${progressRingValue}%` }" />
+          </span>
           <span>{{ levelTrend.label }}</span>
           <span v-if="forecastCheckpointState !== 'none'" class="level-trend__checkpoint">{{ forecastCheckpointShortLabel }}</span>
           <q-tooltip>{{ progressEffectEvent ? progressMomentumDescription : 'Открыть подробности прогресса' }}</q-tooltip>
@@ -360,7 +352,7 @@
           </div>
           <section class="level-progress-events" aria-label="Последние изменения прогресса">
             <h3>Последние изменения</h3>
-            <p class="level-progress-events__momentum">Ободок кнопки показывает {{ progressRingValue }}% пути. {{ progressEffectEvent ? `${progressMomentumDescription}. Три штриха позади отметки означают рост, впереди — снижение.` : 'Штрихи появятся после изменения прогноза.' }}</p>
+            <p class="level-progress-events__momentum">Нижняя линия кнопки показывает {{ progressRingValue }}% пути. {{ progressEffectEvent ? `${progressMomentumDescription}. Штрихи слева от отметки означают рост, справа — снижение.` : 'Штрихи появятся после изменения прогноза.' }}</p>
             <ol v-if="progressEvents.length">
               <li v-for="(event, index) in progressEvents" :key="`${event.at}-${index}`" :class="`level-progress-events__item--${event.kind}`">
                 <strong>{{ event.kind === 'growth' ? 'Рост' : event.kind === 'regression' ? 'Снижение' : 'Без изменений' }}</strong>

@@ -54,9 +54,9 @@ it('keeps counting beyond four events while the ring moves in single percent ste
   assert.equal(updateProgressSnapshot(previous, next, new Date('2026-12-03T10:10:00Z')).event?.streak, 8);
   assert.equal(progressRingPercent(32.4), 32);
   assert.equal(progressRingPercent(32.6), 33);
-  assert.deepEqual(progressTrailPositions(32, 'growth'), [26, 28, 30]);
-  assert.deepEqual(progressTrailPositions(32, 'regression'), [38, 36, 34]);
-  assert.deepEqual(progressTrailPositions(2, 'growth'), [96, 98, 0]);
+  assert.deepEqual(progressTrailPositions(32, 'growth'), [23, 26, 29]);
+  assert.deepEqual(progressTrailPositions(32, 'regression'), [41, 38, 35]);
+  assert.deepEqual(progressTrailPositions(2, 'growth'), [0, 0.7, 1.3]);
   assert.deepEqual(progressTrailPositions(32, 'stagnation'), []);
 });
 
