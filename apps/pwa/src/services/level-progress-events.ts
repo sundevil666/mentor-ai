@@ -51,6 +51,11 @@ export function updateProgressSnapshot(previous: ProgressSnapshot, current: Prog
   const daysDelta = current.daysRemaining !== null && previous.daysRemaining !== null
     ? Math.round((previous.daysRemaining - current.daysRemaining) * 10) / 10 : 0;
   const direction = percentDelta !== 0 ? Math.sign(percentDelta) : Math.sign(daysDelta);
+  // A reviewed journey credits accumulated practice. Without a new review, a
+  // lower reading is an incomplete/out-of-order evidence refresh, not a setback.
+  if (direction < 0 && previous.reviewAt && previous.reviewAt === current.reviewAt) {
+    return { snapshot: previous, event: null };
+  }
   let event: ProgressEvent | null = null;
   if (direction !== 0) {
     const kind = direction > 0 ? 'growth' : 'regression';
@@ -91,4 +96,15 @@ export function progressMomentum(events: readonly ProgressEvent[]): { kind: Prog
   const streak = Math.min(4, events.findIndex((event) => event.kind !== kind) < 0
     ? events.length : events.findIndex((event) => event.kind !== kind));
   return { kind, streak, fillPercent: streak * 25 };
+}
+
+export function holdReviewedJourney(current: LevelJourney, previous: LevelJourney, sameReview: boolean): LevelJourney {
+  if (!sameReview || current.currentLevel !== previous.currentLevel || current.nextLevel !== previous.nextLevel) return current;
+  const progressPercent = Math.max(current.progressPercent, previous.progressPercent);
+  const daysRemaining = current.daysRemaining === null ? previous.daysRemaining
+    : previous.daysRemaining === null ? current.daysRemaining : Math.min(current.daysRemaining, previous.daysRemaining);
+  if (progressPercent === current.progressPercent && daysRemaining === current.daysRemaining) return current;
+  return { ...current, progressPercent, daysRemaining,
+    creditedMinutesSinceReview: Math.max(current.creditedMinutesSinceReview ?? 0, previous.creditedMinutesSinceReview ?? 0),
+    label: `${current.currentLevel}→${current.nextLevel} · ${daysRemaining === null ? 'pace paused' : `~${daysRemaining}d`} · ${progressPercent}%` };
 }

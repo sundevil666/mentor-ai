@@ -446,7 +446,7 @@ import { mentorDb } from 'src/services/indexed-db';
 import { calculateLevelJourney } from 'src/services/level-journey';
 import { applyForecastCalibration, buildForecastCheckpointPrompt, buildForecastReviewPrompt, forecastCheckpointStatus, forecastReviewStatus, parseForecastReviewReply } from 'src/services/level-forecast-review';
 import { loadForecastCalibration, storeForecastCalibration } from 'src/services/level-forecast-calibration';
-import { progressMomentum, progressSnapshot, updateProgressSnapshot, type ProgressEvent, type ProgressSnapshot } from 'src/services/level-progress-events';
+import { holdReviewedJourney, progressMomentum, progressSnapshot, updateProgressSnapshot, type ProgressEvent, type ProgressSnapshot } from 'src/services/level-progress-events';
 import {
   downloadGeneratedLessonOffline,
   downloadOfflineMedia,
@@ -540,8 +540,15 @@ const bulkLessonDownloadTooltip = computed(() => {
 });
 const rawLevelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelActivityHistory.value, levelTrendNow.value, levelMovieReports.value, forecastCalibration.value ?? undefined));
 const suggestedLevelTrend = computed(() => calculateLevelJourney(appStore.studentModel, levelActivity.value, appStore.statisticsSnapshots, levelActivityHistory.value, levelTrendNow.value, levelMovieReports.value));
-const levelTrend = computed(() => applyForecastCalibration(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value,
+const calculatedLevelTrend = computed(() => applyForecastCalibration(rawLevelTrend.value, forecastCalibration.value, levelTrendNow.value,
   { events: levelActivityHistory.value, statistics: appStore.statisticsSnapshots, movies: levelMovieReports.value }));
+const levelTrend = ref(calculatedLevelTrend.value);
+let displayedReviewKey = '';
+watch([calculatedLevelTrend, forecastCalibration, () => appStore.studentId], ([current, calibration, studentId]) => {
+  const key = calibration ? `${studentId}:${calibration.reviewedAt}` : '';
+  levelTrend.value = holdReviewedJourney(current, levelTrend.value, Boolean(key && key === displayedReviewKey));
+  displayedReviewKey = key;
+}, { immediate: true });
 const progressEffectEvent = computed(() => progressEvents.value[0]);
 const progressMomentumState = computed(() => progressMomentum(progressEvents.value));
 const progressMomentumDescription = computed(() => progressMomentumState.value.kind === 'growth'
@@ -829,6 +836,13 @@ function initializeProgressTracking() {
         && typeof parsed.lastChangeAt === 'string' && Array.isArray(parsed.events) && parsed.activity) saved = parsed;
     }
   } catch { /* Storage can be unavailable in private browsing. */ }
+  if (saved && forecastCalibration.value?.reviewedAt === saved.reviewAt
+    && saved.stage === `${levelTrend.value.currentLevel}→${levelTrend.value.nextLevel}`) {
+    levelTrend.value = holdReviewedJourney(levelTrend.value,
+      { ...levelTrend.value, progressPercent: saved.progressPercent, daysRemaining: saved.daysRemaining }, true);
+  }
+  if (saved) saved.events = saved.events.filter((event) => !(event.kind === 'regression'
+    && event.reason === 'Прогноз пересчитан после обновления данных обучения'));
   if (!saved) {
     const latestLesson = appStore.latestStatistics;
     const lessonAge = latestLesson ? Date.now() - Date.parse(latestLesson.createdAt) : NaN;
@@ -923,11 +937,15 @@ function handleApplicationOffline() {
 }
 async function refreshLevelActivity() { await loadLevelActivity(false); }
 
+let levelActivityLoadSequence = 0;
 async function loadLevelActivity(refreshHistory: boolean) {
+  const sequence = ++levelActivityLoadSequence;
+  const studentId = appStore.studentId;
   const [totals, history] = await Promise.all([
     loadLearningActivityTotals(),
     loadLearningActivityHistory(refreshHistory).catch(() => loadLearningActivityHistory()),
   ]);
+  if (sequence !== levelActivityLoadSequence || studentId !== appStore.studentId) return;
   levelActivity.value = totals;
   levelActivityHistory.value = history;
 }

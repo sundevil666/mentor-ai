@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { progressMomentum, progressSnapshot, updateProgressSnapshot } from '../src/services/level-progress-events.js';
+import { holdReviewedJourney, progressMomentum, progressSnapshot, updateProgressSnapshot } from '../src/services/level-progress-events.js';
 import type { LevelJourney } from '../src/services/level-journey.js';
 import type { LearningActivityTotals } from '@mentor-ai/shared';
 
@@ -54,4 +54,20 @@ it('logs regression after a review and one stagnation event after seven days', (
   assert.equal(idle.event?.kind, 'stagnation');
   assert.equal(updateProgressSnapshot(idle.snapshot, lower, new Date('2026-12-11T10:00:00Z')).event, null);
   assert.equal(idle.snapshot.events.length, 2);
+});
+
+it('ignores a temporary loss of reading evidence until the same review catches up', () => {
+  const first = progressSnapshot({ ...journey, progressPercent: 32.2, daysRemaining: 239.3 },
+    { ...activity, readingSeconds: 1200 }, '2026-12-01', new Date('2026-12-02T10:00:00Z'));
+  first.events = [{ kind: 'growth', at: '2026-12-02T10:00:00Z', reason: 'Практика: чтение, +20 мин',
+    progressPercent: 32.2, daysRemaining: 239.3 }];
+  const incomplete = progressSnapshot(journey, activity, '2026-12-01', new Date('2026-12-02T10:01:00Z'));
+  const ignored = updateProgressSnapshot(first, incomplete, new Date('2026-12-02T10:01:00Z'));
+  assert.equal(ignored.event, null);
+  assert.equal(ignored.snapshot, first);
+  assert.deepEqual(progressMomentum(ignored.snapshot.events), { kind: 'growth', streak: 1, fillPercent: 25 });
+  const held = holdReviewedJourney(journey, { ...journey, progressPercent: 32.2, daysRemaining: 239.3 }, true);
+  assert.equal(held.daysRemaining, 239.3);
+  assert.equal(held.progressPercent, 32.2);
+  assert.equal(holdReviewedJourney(journey, held, false).daysRemaining, 240);
 });
