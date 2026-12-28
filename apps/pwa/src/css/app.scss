@@ -886,6 +886,10 @@ body .q-menu {
 .level-trend__track-point { background: var(--progress-color); border: 1px solid var(--app-surface); border-radius: 50%; bottom: -3px; height: 9px; position: absolute; transform: translateX(-50%); width: 9px; }
 .level-trend:hover { border-color: var(--app-primary); }
 .level-trend:focus-visible { outline: 3px solid var(--app-primary); outline-offset: 2px; }
+.level-trend--loading, .level-trend--unavailable { justify-content: center; min-width: min(340px, calc(100vw - 32px)); }
+.level-trend--loading { color: var(--app-muted-strong); cursor: progress; }
+.level-trend--loading::after { background: var(--app-border); bottom: 1px; content: ''; height: 3px; left: 3px; position: absolute; right: 3px; }
+.level-trend--unavailable { color: var(--app-muted-strong); }
 .level-trend__checkpoint { background: #ffd86a; border-radius: 6px; color: #442d00; font-size: 0.8rem; margin-left: 5px; padding: 2px 6px; }
 .level-trend--growth { --progress-color: #21a35b; }
 .level-trend--regression { --progress-color: #e34f4f; }

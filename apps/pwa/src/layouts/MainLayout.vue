@@ -111,6 +111,7 @@
           <q-tooltip>{{ bulkLessonDownloadTooltip }}</q-tooltip>
         </q-btn>
         <button
+          v-if="progressTrackingReady"
           class="level-trend header-level-trend"
           :class="[progressEffectEvent ? `level-trend--${progressEffectEvent.kind}` : '', { 'level-trend--burst': progressBurst }]"
           :style="{ '--momentum-glow': `${Math.min(75, 20 + progressMomentumState.streak * 5)}%`, '--momentum-tint': `${Math.min(20, 6 + progressMomentumState.streak)}%`, '--momentum-speed': `${Math.max(1.7, 3.2 - progressMomentumState.streak * 0.1)}s` }"
@@ -130,6 +131,13 @@
           <span v-if="forecastCheckpointState !== 'none'" class="level-trend__checkpoint">{{ forecastCheckpointShortLabel }}</span>
           <q-tooltip>{{ progressEffectEvent ? progressMomentumDescription : 'Открыть подробности прогресса' }}</q-tooltip>
         </button>
+        <button v-else-if="progressLoadFailed" class="level-trend header-level-trend level-trend--unavailable" type="button" @click="loadLevelProgress">
+          Прогресс не загрузился · Повторить
+        </button>
+        <div v-else class="level-trend header-level-trend level-trend--loading" role="status" aria-live="polite">
+          <q-spinner size="18px" />
+          <span>Загружаю прогресс…</span>
+        </div>
         <q-btn class="learning-balance-button" aria-label="Open learning balance" color="primary" flat icon="balance" round :to="{ name: 'learning-balance' }">
           <q-tooltip>Learning balance</q-tooltip>
         </q-btn>
@@ -520,6 +528,7 @@ const levelMovieReports = ref<MovieLearningReport[]>([]);
 const progressEvents = ref<ProgressEvent[]>([]);
 const progressBurst = ref(false);
 const progressTrackingReady = ref(false);
+const progressLoadFailed = ref(false);
 let lastProgressSnapshot: ProgressSnapshot | null = null;
 let progressObservationTimer: ReturnType<typeof setTimeout> | undefined;
 let progressBurstTimer: ReturnType<typeof setTimeout> | undefined;
@@ -778,15 +787,8 @@ onMounted(async () => {
   applyTheme(isDarkTheme.value);
   await loadAuthConfiguration();
 
-  if (!appStore.isHydrated) {
-    await appStore.hydrate();
-  }
-  await loadLevelActivity(true);
-  await refreshPendingActivityCount();
-  await refreshPendingReadingTranscriptCount();
-  await refreshPendingMovieReportCount();
-  await refreshForecastCalibration();
-  initializeProgressTracking();
+  await loadLevelProgress();
+  await Promise.allSettled([refreshPendingActivityCount(), refreshPendingReadingTranscriptCount()]);
   await refreshPendingBulkLessonDownloads();
   await recordApplicationTelemetry({ studentId: appStore.studentId, type: 'app-opened', route: String(route.name ?? 'unknown') });
 });
@@ -822,10 +824,7 @@ watch(() => route.name, (name, previous) => {
 });
 watch(() => appStore.studentId, async () => {
   if (!progressTrackingReady.value) return;
-  progressTrackingReady.value = false;
-  if (progressObservationTimer) clearTimeout(progressObservationTimer);
-  await Promise.all([refreshForecastCalibration(), loadLevelActivity(true), refreshPendingMovieReportCount()]);
-  initializeProgressTracking();
+  await loadLevelProgress();
 });
 watch(() => [levelTrend.value.progressPercent, levelTrend.value.daysRemaining, levelTrend.value.currentLevel,
   levelTrend.value.nextLevel, levelTrend.value.checkedExercises, levelTrend.value.movieReportCount,
@@ -837,6 +836,18 @@ watch(() => [levelTrend.value.progressPercent, levelTrend.value.daysRemaining, l
 });
 
 function progressStorageKey() { return `mentor-ai:progress-events:${appStore.studentId}`; }
+async function loadLevelProgress() {
+  progressTrackingReady.value = false;
+  progressLoadFailed.value = false;
+  if (progressObservationTimer) clearTimeout(progressObservationTimer);
+  try {
+    if (!appStore.isHydrated) await appStore.hydrate();
+    await Promise.all([loadLevelActivity(true), refreshPendingMovieReportCount(), refreshForecastCalibration()]);
+    initializeProgressTracking();
+  } catch {
+    progressLoadFailed.value = true;
+  }
+}
 function initializeProgressTracking() {
   let saved: ProgressSnapshot | null = null;
   try {
