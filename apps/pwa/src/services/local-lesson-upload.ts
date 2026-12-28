@@ -7,6 +7,11 @@ type PendingLesson = { id: string; ownerId: string | null; content: string };
 const retryIntervalMs = 15 * 60 * 1_000;
 let lastAttemptAt = 0;
 let activeSync: Promise<number> | null = null;
+export let localLessonSyncError: string | null = null;
+
+function notifyQueueChanged() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('mentor-ai:local-lessons-changed'));
+}
 
 export async function saveImportedLessons(lessons: GeneratedLesson[]): Promise<{ added: number; updated: number }> {
   const db = await mentorDb;
@@ -23,6 +28,7 @@ export async function saveImportedLessons(lessons: GeneratedLesson[]): Promise<{
     else added += 1;
   }
   await tx.done;
+  notifyQueueChanged();
   return { added, updated };
 }
 
@@ -37,7 +43,14 @@ export function syncLocalLessons(force = false): Promise<number> {
   const ownerId = readAuthSession()?.user.id;
   if (!ownerId) return Promise.resolve(0);
   lastAttemptAt = Date.now();
-  activeSync = uploadPending(ownerId).finally(() => { activeSync = null; });
+  activeSync = uploadPending(ownerId)
+    .then((count) => { localLessonSyncError = null; notifyQueueChanged(); return count; })
+    .catch((error: unknown) => {
+      localLessonSyncError = error instanceof Error ? error.message : 'Upload failed.';
+      notifyQueueChanged();
+      throw error;
+    })
+    .finally(() => { activeSync = null; });
   return activeSync;
 }
 

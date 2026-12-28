@@ -29,6 +29,7 @@
         <input ref="lessonFileInput" type="file" accept="application/json,.json" hidden @change="importLocalLessons">
         <q-btn color="primary" label="Import local lessons" no-caps unelevated :loading="lessonImportBusy" @click="lessonFileInput?.click()" />
         <p v-if="lessonImportMessage" role="status">{{ lessonImportMessage }}</p>
+        <p v-if="pendingLessonUploads" role="status">{{ pendingLessonUploads }} local lessons are waiting for cloud storage. Mentor AI will retry automatically while the app is open.</p>
       </section>
 
       <section class="settings-section">
@@ -171,7 +172,7 @@
 import { Notify } from 'quasar';
 import { mentorDb } from 'src/services/indexed-db';
 import { parseLocalLessonImport } from 'src/services/local-lesson-import';
-import { saveImportedLessons, syncLocalLessons } from 'src/services/local-lesson-upload';
+import { pendingLocalLessonCount, saveImportedLessons, syncLocalLessons } from 'src/services/local-lesson-upload';
 import { buildLessonReviewExport } from 'src/services/lesson-review-export';
 import type { WorkShift } from '@mentor-ai/shared';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
@@ -253,6 +254,10 @@ const router = useRouter();
 const lessonFileInput = ref<HTMLInputElement | null>(null);
 const lessonImportBusy = ref(false);
 const lessonImportMessage = ref('');
+const pendingLessonUploads = ref(0);
+async function refreshPendingLessonUploads() {
+  pendingLessonUploads.value = await pendingLocalLessonCount();
+}
 async function importLocalLessons(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -262,6 +267,7 @@ async function importLocalLessons(event: Event) {
     if (file.size > 1_000_000) throw new Error('Lesson file is too large.');
     const lessons = parseLocalLessonImport(await file.text());
     const { added, updated } = await saveImportedLessons(lessons);
+    await refreshPendingLessonUploads();
     await appStore.refreshImportedLessons(lessons);
     window.dispatchEvent(new Event('mentor-ai:lesson-catalog-changed'));
     void syncLocalLessons(true).catch(() => undefined);
@@ -343,6 +349,8 @@ const paceLabel = computed(() => formatPaceLabel(currentSuggestion.value));
 const shiftTimingRows = computed(() => createShiftTimingRows(currentSuggestion.value));
 
 onMounted(async () => {
+  window.addEventListener('mentor-ai:local-lessons-changed', refreshPendingLessonUploads);
+  await refreshPendingLessonUploads();
   await finishMyShiftCallback();
   if (!appStore.isHydrated) {
     await appStore.hydrate();
@@ -407,6 +415,7 @@ async function loadVersions() {
 }
 
 onUnmounted(() => {
+  window.removeEventListener('mentor-ai:local-lessons-changed', refreshPendingLessonUploads);
   unsubscribeVoiceStatus();
 });
 
