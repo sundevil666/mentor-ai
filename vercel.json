@@ -45,6 +45,10 @@
       "dest": "/api/synchronization?action=movie-reports"
     },
     {
+      "src": "^/api/lessons/local-sync$",
+      "dest": "/api/synchronization?action=local-lessons"
+    },
+    {
       "src": "^/app-update\\.json$",
       "headers": {
         "Cache-Control": "no-store, max-age=0"

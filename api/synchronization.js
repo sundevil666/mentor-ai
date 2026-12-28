@@ -7,6 +7,10 @@ module.exports = async (request, response) => {
         sendJson(response, 405, { message: 'Method not allowed.' });
         return;
       }
+      if (Number(request.headers['content-length'] || 0) > 1_000_000) {
+        sendJson(response, 413, { message: 'Lesson batch is too large.' });
+        return;
+      }
       const body = await readJsonBody(request);
       const { verifyMovieChatModel } = await import('../apps/api/src/services/movie-chat.service.js');
       sendJson(response, 200, await verifyMovieChatModel(typeof body?.model === 'string' ? body.model : ''));
@@ -36,6 +40,38 @@ module.exports = async (request, response) => {
     }
 
     const body = await readJsonBody(request);
+    if (request.query?.action === 'local-lessons') {
+      const { config } = await import('../apps/api/src/config/env.js');
+      if (!user || config.googleAllowedEmails.length !== 1 || user.email !== config.googleAllowedEmails[0]) {
+        sendJson(response, 403, { message: 'Local lesson upload is restricted to the lesson owner.' });
+        return;
+      }
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { message: 'Method not allowed.' });
+        return;
+      }
+      const lessons = body?.lessons;
+      const { isLessonDeliverable } = await import('@mentor-ai/shared');
+      if (!Array.isArray(lessons) || lessons.length < 1 || lessons.length > 20
+        || new Set(lessons.map((lesson) => lesson?.id)).size !== lessons.length
+        || lessons.some((lesson) => !lesson || typeof lesson.id !== 'string'
+          || typeof lesson.planId !== 'string' || typeof lesson.lessonTemplateKey !== 'string'
+          || typeof lesson.createdAt !== 'string' || typeof lesson.title !== 'string'
+          || typeof lesson.purpose !== 'string' || !Array.isArray(lesson.targetSkills)
+          || typeof lesson.estimatedMinutes !== 'number' || !Array.isArray(lesson.exercises)
+          || !lesson.exercises.every((exercise) => exercise && typeof exercise.id === 'string'
+            && typeof exercise.prompt === 'string' && typeof exercise.expectedResponse === 'string')
+          || !isLessonDeliverable(lesson))) {
+        sendJson(response, 400, { message: 'Invalid lesson batch.' });
+        return;
+      }
+      const { lessonService } = await import('../apps/api/src/services/lesson.service.js');
+      const { privateLessonRepository } = await import('../apps/api/src/repositories/private-lesson.repository.js');
+      await lessonService.importPrivateLessons(lessons);
+      const ids = await privateLessonRepository.findStoredIds(lessons.map((lesson) => lesson.id));
+      sendJson(response, 200, { ids });
+      return;
+    }
     if (request.query?.action === 'movie-reports') {
       const { learningStateService } = await import('../apps/api/src/services/learning-state.service.js');
       if (request.method === 'GET') {

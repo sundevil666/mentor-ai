@@ -84,6 +84,7 @@ import { syncBookReadingAnalytics } from 'src/services/book-reading-analytics';
 import { syncReaderVocabulary } from 'src/services/reader-vocabulary';
 import { fetchNewLessonCatalog } from 'src/services/offline-lesson-updates';
 import { pendingMovieLearningReportCount, syncMovieLearningReports } from 'src/services/movie-learning-reports';
+import { syncLocalLessons } from 'src/services/local-lesson-upload';
 import { checkLessonReminder, snoozeLessonReminder } from 'src/services/lesson-reminder';
 
 const appStore = useAppStore();
@@ -434,6 +435,7 @@ async function handleServerMaintenanceWakeup() {
 async function runDailyServerMaintenance() {
   if (!navigator.onLine || document.visibilityState !== 'visible') return;
   if (!appStore.isHydrated) await appStore.hydrate();
+  void syncLocalLessons().catch(() => undefined);
   await runServerMaintenance(async () => {
     const syncResults = await settleTasks<unknown>([
       () => appStore.refreshMyShiftActivity(false),

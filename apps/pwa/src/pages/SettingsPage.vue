@@ -171,6 +171,7 @@
 import { Notify } from 'quasar';
 import { mentorDb } from 'src/services/indexed-db';
 import { parseLocalLessonImport } from 'src/services/local-lesson-import';
+import { saveImportedLessons, syncLocalLessons } from 'src/services/local-lesson-upload';
 import { buildLessonReviewExport } from 'src/services/lesson-review-export';
 import type { WorkShift } from '@mentor-ai/shared';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
@@ -260,19 +261,10 @@ async function importLocalLessons(event: Event) {
   try {
     if (file.size > 1_000_000) throw new Error('Lesson file is too large.');
     const lessons = parseLocalLessonImport(await file.text());
-    const db = await mentorDb;
-    const tx = db.transaction('lessons', 'readwrite');
-    let added = 0;
-    let updated = 0;
-    for (const lesson of lessons) {
-      const existing = await tx.store.get(lesson.id);
-      await tx.store.put(existing ? { ...lesson, createdAt: existing.createdAt } : lesson);
-      if (existing) updated += 1;
-      else added += 1;
-    }
-    await tx.done;
+    const { added, updated } = await saveImportedLessons(lessons);
     await appStore.refreshImportedLessons(lessons);
     window.dispatchEvent(new Event('mentor-ai:lesson-catalog-changed'));
+    void syncLocalLessons(true).catch(() => undefined);
     lessonImportMessage.value = `${added} lessons added, ${updated} updated on this device. Open Speak to start.`;
     Notify.create({ type: 'positive', message: lessonImportMessage.value });
   } catch (error) {

@@ -381,6 +381,20 @@ export async function synchronizeMovieLearningReports(
   return ((await response.json()) as ApiResponse<MovieLearningReport[]>).data;
 }
 
+export async function synchronizeLocalLessons(lessons: GeneratedLesson[]): Promise<string[]> {
+  const response = await fetch(`${apiBaseUrl}/api/lessons/local-sync`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ lessons }),
+  });
+  if (!response.ok) await throwApiError(response, 'Local lesson synchronization failed.');
+  const ids = ((await response.json()) as ApiResponse<{ ids: string[] }>).data?.ids;
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) {
+    throw new Error('Local lesson synchronization returned no database verification.');
+  }
+  return ids;
+}
+
 export async function fetchMovieLearningReports(): Promise<MovieLearningReport[]> {
   const response = await fetch(`${apiBaseUrl}/api/movie-learning-reports-synchronize`, {
     headers: authHeaders(),
