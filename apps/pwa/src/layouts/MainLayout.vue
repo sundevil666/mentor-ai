@@ -110,6 +110,39 @@
           </q-badge>
           <q-tooltip>{{ bulkLessonDownloadTooltip }}</q-tooltip>
         </q-btn>
+        <button
+          v-if="progressTrackingReady"
+          class="level-trend header-level-trend"
+          :class="[progressEffectEvent ? `level-trend--${progressEffectEvent.kind}` : '', { 'level-trend--burst': progressBurst }]"
+          :style="{ '--momentum-glow': `${Math.min(75, 20 + progressMomentumState.streak * 5)}%`, '--momentum-tint': `${Math.min(20, 6 + progressMomentumState.streak)}%`, '--momentum-speed': `${Math.max(1.7, 3.2 - progressMomentumState.streak * 0.1)}s` }"
+          type="button"
+          :aria-label="`Открыть подробности прогресса: ${levelTrend.label}${forecastCheckpointState === 'none' ? '' : ` · ${forecastCheckpointShortLabel}`}${progressEffectEvent ? ` · ${progressMomentumDescription}` : ''}`"
+          @click="showLevelProgress = true"
+        >
+          <span class="level-trend__readout">
+            <span class="level-trend__label">{{ levelTrend.label }}</span>
+            <span class="level-trend__motion" :class="`level-trend__motion--${progressMomentumState.kind ?? 'neutral'}`">
+              <span class="level-trend__motion-arrow" aria-hidden="true">{{ progressMotionArrow }}</span>
+              {{ progressMotionLabel }}
+            </span>
+          </span>
+          <span class="level-trend__gauge" aria-hidden="true" :style="{ '--gauge-position': `${progressGaugePosition}%` }">
+            <span class="level-trend__gauge-needle" />
+          </span>
+          <span class="level-trend__track" aria-hidden="true">
+            <span class="level-trend__track-fill" :style="{ width: `${progressRingValue}%` }" />
+            <span class="level-trend__track-point" :style="{ left: `${progressRingValue}%` }" />
+          </span>
+          <span v-if="forecastCheckpointState !== 'none'" class="level-trend__checkpoint">{{ forecastCheckpointShortLabel }}</span>
+          <q-tooltip>{{ progressEffectEvent ? progressMomentumDescription : 'Открыть подробности прогресса' }}</q-tooltip>
+        </button>
+        <button v-else-if="progressLoadFailed" class="level-trend header-level-trend level-trend--unavailable" type="button" @click="loadLevelProgress">
+          Прогресс не загрузился · Повторить
+        </button>
+        <div v-else class="level-trend header-level-trend level-trend--loading" role="status" aria-live="polite">
+          <q-spinner size="18px" />
+          <span>Загружаю прогресс…</span>
+        </div>
         <q-btn class="learning-balance-button" aria-label="Open learning balance" color="primary" flat icon="balance" round :to="{ name: 'learning-balance' }">
           <q-tooltip>Learning balance</q-tooltip>
         </q-btn>
@@ -217,41 +250,6 @@
           </q-menu>
         </q-btn>
       </q-toolbar>
-      <div class="header-progress-row">
-        <button
-          v-if="progressTrackingReady"
-          class="level-trend header-level-trend"
-          :class="[progressEffectEvent ? `level-trend--${progressEffectEvent.kind}` : '', { 'level-trend--burst': progressBurst }]"
-          :style="{ '--momentum-glow': `${Math.min(75, 20 + progressMomentumState.streak * 5)}%`, '--momentum-tint': `${Math.min(20, 6 + progressMomentumState.streak)}%`, '--momentum-speed': `${Math.max(1.7, 3.2 - progressMomentumState.streak * 0.1)}s` }"
-          type="button"
-          :aria-label="`Открыть подробности прогресса: ${levelTrend.label}${forecastCheckpointState === 'none' ? '' : ` · ${forecastCheckpointShortLabel}`}${progressEffectEvent ? ` · ${progressMomentumDescription}` : ''}`"
-          @click="showLevelProgress = true"
-        >
-          <span class="level-trend__readout">
-            <span class="level-trend__label">{{ levelTrend.label }}</span>
-            <span class="level-trend__motion" :class="`level-trend__motion--${progressMomentumState.kind ?? 'neutral'}`">
-              <span class="level-trend__motion-arrow" aria-hidden="true">{{ progressMotionArrow }}</span>
-              {{ progressMotionLabel }}
-            </span>
-          </span>
-          <span class="level-trend__gauge" aria-hidden="true" :style="{ '--gauge-position': `${progressGaugePosition}%` }">
-            <span class="level-trend__gauge-needle" />
-          </span>
-          <span class="level-trend__track" aria-hidden="true">
-            <span class="level-trend__track-fill" :style="{ width: `${progressRingValue}%` }" />
-            <span class="level-trend__track-point" :style="{ left: `${progressRingValue}%` }" />
-          </span>
-          <span v-if="forecastCheckpointState !== 'none'" class="level-trend__checkpoint">{{ forecastCheckpointShortLabel }}</span>
-          <q-tooltip>{{ progressEffectEvent ? progressMomentumDescription : 'Открыть подробности прогресса' }}</q-tooltip>
-        </button>
-        <button v-else-if="progressLoadFailed" class="level-trend header-level-trend level-trend--unavailable" type="button" @click="loadLevelProgress">
-          Прогресс не загрузился · Повторить
-        </button>
-        <div v-else class="level-trend header-level-trend level-trend--loading" role="status" aria-live="polite">
-          <q-spinner size="18px" />
-          <span>Загружаю прогресс…</span>
-        </div>
-      </div>
     </q-header>
 
     <q-dialog v-model="showInstallHelp">

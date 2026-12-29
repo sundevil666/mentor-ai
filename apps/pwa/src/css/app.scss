@@ -233,6 +233,7 @@ body .q-menu {
 }
 
 .app-header .q-toolbar {
+  min-height: 60px;
   padding-top: env(safe-area-inset-top);
   position: relative;
 }
@@ -336,16 +337,7 @@ body .q-menu {
   order: 2;
 }
 
-.app-header .header-progress-row {
-  align-items: center;
-  background: color-mix(in srgb, var(--app-surface-soft) 32%, var(--app-surface));
-  border-top: 1px solid var(--app-border);
-  display: flex;
-  justify-content: center;
-  padding: 8px 16px 10px;
-}
-
-.app-header .header-progress-row .header-level-trend { max-width: min(440px, 100%); width: 100%; }
+.app-header .header-level-trend { order: 3; }
 
 .app-header .more-nav-button {
   order: 4;
@@ -861,7 +853,7 @@ body .q-menu {
 
 .header-level-trend {
   flex: 0 0 auto;
-  margin: 0;
+  margin: 3px 8px;
   white-space: nowrap;
 }
 
@@ -875,22 +867,22 @@ body .q-menu {
   cursor: pointer;
   display: inline-flex;
   font-weight: 700;
-  gap: 7px;
-  min-height: 42px;
-  padding: 5px 12px 10px;
+  gap: 5px;
+  min-height: 36px;
+  padding: 2px 8px 7px;
   position: relative;
   --progress-color: var(--app-primary);
 }
 
 .level-trend > span:not(.level-trend__track) { position: relative; }
 .level-trend__readout { align-items: flex-start; display: flex; flex-direction: column; gap: 1px; line-height: 1.15; }
-.level-trend__label { font-size: 0.83rem; }
-.level-trend__motion { color: var(--app-muted-strong); font-size: 0.72rem; font-weight: 750; }
+.level-trend__label { font-size: 0.78rem; }
+.level-trend__motion { color: var(--app-muted-strong); font-size: 0.68rem; font-weight: 750; }
 .level-trend__motion--growth { color: #15804a; }
 .level-trend__motion--regression { color: #d33b3b; }
 .level-trend__motion--stagnation { color: #a6720c; }
 .level-trend__motion-arrow { display: inline-block; font-size: 1rem; line-height: 0.7; margin-right: 2px; }
-.level-trend__gauge { background: linear-gradient(90deg, #df6262 0%, #df6262 32%, #d7a940 45%, #d7a940 55%, #3caa70 68%, #3caa70 100%); border-radius: 6px 6px 2px 2px; flex: 0 0 44px; height: 7px; opacity: 0.9; }
+.level-trend__gauge { background: linear-gradient(90deg, #df6262 0%, #df6262 32%, #d7a940 45%, #d7a940 55%, #3caa70 68%, #3caa70 100%); border-radius: 6px 6px 2px 2px; flex: 0 0 36px; height: 7px; opacity: 0.9; }
 .level-trend__gauge-needle { background: var(--app-text); border: 2px solid var(--app-surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--app-text); height: 13px; left: var(--gauge-position); position: absolute; top: -3px; transform: translateX(-50%); transition: left 550ms ease; width: 13px; }
 .level-trend__track { background: var(--app-border); border-radius: 2px; bottom: 1px; height: 3px; left: 3px; pointer-events: none; position: absolute; right: 3px; }
 .level-trend__track-fill { background: var(--progress-color); border-radius: inherit; height: 100%; left: 0; position: absolute; top: 0; }
@@ -4559,15 +4551,16 @@ body.body--dark .personal-reader__lookup-error {
   }
 
   .app-header .header-level-trend {
+    flex: 0 1 300px;
     font-size: 0.82rem;
     justify-content: center;
-    min-height: 42px;
+    margin: 6px auto 10px;
+    max-width: calc(100% - 32px);
+    min-height: 38px;
     min-width: 0;
+    order: 10;
     white-space: nowrap;
   }
-
-  .app-header .header-progress-row { padding: 10px 20px 13px; }
-  .app-header .header-progress-row .header-level-trend { max-width: 360px; }
 
   .app-header .level-trend__readout { min-width: 0; overflow: hidden; }
   .app-header .level-trend__label,
