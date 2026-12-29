@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
-import { isServerMaintenanceDue, runServerMaintenance, serverMaintenanceIntervalMs, serverMaintenanceRetryIntervalMs } from '../src/services/server-maintenance.js';
+import { isServerMaintenanceDue, runServerMaintenance, serverMaintenanceIntervalMs } from '../src/services/server-maintenance.js';
 
 describe('daily server maintenance gate', () => {
   const values = new Map<string, string>();
@@ -25,13 +25,11 @@ describe('daily server maintenance gate', () => {
     assert.equal(isServerMaintenanceDue(first.getTime() + serverMaintenanceIntervalMs), true);
   });
 
-  it('retries failures after 15 minutes and permits explicit retries', async () => {
-    const first = new Date('2026-09-11T08:00:00.000Z');
-    await assert.rejects(runServerMaintenance(async () => { throw new Error('quota'); }, { now: () => first }));
-    assert.equal(isServerMaintenanceDue(first.getTime() + serverMaintenanceRetryIntervalMs - 1), false);
-    assert.equal(isServerMaintenanceDue(first.getTime() + serverMaintenanceRetryIntervalMs), true);
+  it('retains a daily backoff after failure but permits explicit retries', async () => {
+    await assert.rejects(runServerMaintenance(async () => { throw new Error('quota'); }));
+    assert.equal(isServerMaintenanceDue(), false);
     let calls = 0;
-    assert.equal(await runServerMaintenance(async () => { calls++; }, { now: () => new Date(first.getTime() + 60_000) }), false);
+    assert.equal(await runServerMaintenance(async () => { calls++; }), false);
     assert.equal(await runServerMaintenance(async () => { calls++; }, { force: true }), true);
     assert.equal(calls, 1);
   });

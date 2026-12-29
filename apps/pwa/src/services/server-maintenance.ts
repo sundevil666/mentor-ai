@@ -1,5 +1,4 @@
 export const serverMaintenanceIntervalMs = 24 * 60 * 60 * 1_000;
-export const serverMaintenanceRetryIntervalMs = 15 * 60 * 1_000;
 
 const storageKey = 'mentor-ai:server-maintenance:v1';
 const activeMaintenance = new Map<string, Promise<boolean>>();
@@ -11,12 +10,10 @@ interface MaintenanceState {
 
 export function isServerMaintenanceDue(now = Date.now(), scope = ''): boolean {
   const state = readState(scope);
-  const lastRun = state.completedAt && (!state.attemptedAt || state.completedAt >= state.attemptedAt)
-    ? state.completedAt : state.attemptedAt;
-  if (!lastRun) return true;
-  const lastRunTime = Date.parse(lastRun);
-  const interval = lastRun === state.completedAt ? serverMaintenanceIntervalMs : serverMaintenanceRetryIntervalMs;
-  return !Number.isFinite(lastRunTime) || now - lastRunTime >= interval;
+  const completedAt = state.attemptedAt ?? state.completedAt;
+  if (!completedAt) return true;
+  const completedTime = Date.parse(completedAt);
+  return !Number.isFinite(completedTime) || now - completedTime >= serverMaintenanceIntervalMs;
 }
 
 export function runServerMaintenance(
