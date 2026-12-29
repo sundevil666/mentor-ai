@@ -1634,10 +1634,12 @@ onMounted(async () => {
   if (!appStore.isHydrated) {
     await appStore.hydrate();
   }
-  await refreshIndependentPractice();
-  await refreshNewLessonCatalog();
-  await refreshStartedContent();
-  await refreshLessonProgressStates();
+  await Promise.all([
+    refreshIndependentPractice(),
+    refreshNewLessonCatalog(),
+    refreshStartedContent(),
+    refreshLessonProgressStates(),
+  ]);
   if (appStore.session) {
     await syncActiveLessonNavigation();
   } else if (route.query.training === 'grammar' || route.query.training === 'listening' || route.query.training === 'speaking' || route.query.training === 'vocabulary') {

@@ -161,9 +161,19 @@ async function refresh() {
   movies.value = await loadMovieLearningReports().catch(() => movies.value);
   loading.value = false;
 }
+const cloudRefreshIntervalMs = 5 * 60 * 1_000;
+let lastCloudRefreshAt = 0;
+let cloudRefreshActive = false;
 async function refreshCloud() {
-  await Promise.all([loadLearningActivityHistory(true).catch(() => []), navigator.onLine ? refreshMovieLearningReportsFromCloud().catch(() => 0) : Promise.resolve()]);
-  await refresh();
+  if (!navigator.onLine || cloudRefreshActive || Date.now() - lastCloudRefreshAt < cloudRefreshIntervalMs) return;
+  cloudRefreshActive = true;
+  lastCloudRefreshAt = Date.now();
+  try {
+    await Promise.all([loadLearningActivityHistory(true).catch(() => []), refreshMovieLearningReportsFromCloud().catch(() => 0)]);
+    await refresh();
+  } finally {
+    cloudRefreshActive = false;
+  }
 }
 let timer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
