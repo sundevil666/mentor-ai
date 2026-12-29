@@ -79,7 +79,7 @@ import { mentorDb } from 'src/services/indexed-db';
 import { syncReadingPageSpeech, readingPageSpeechSyncIntervalMs } from 'src/services/reading-page-speech-outbox';
 import { syncPersonalBookCloud } from 'src/services/personal-book-cloud-sync';
 import { settleTasks } from 'src/services/settle-tasks';
-import { runServerMaintenance } from 'src/services/server-maintenance';
+import { runDailyMaintenanceBatch } from 'src/services/server-maintenance';
 import { syncBookReadingAnalytics } from 'src/services/book-reading-analytics';
 import { syncReaderVocabulary } from 'src/services/reader-vocabulary';
 import { fetchNewLessonCatalog } from 'src/services/offline-lesson-updates';
@@ -436,7 +436,7 @@ async function runDailyServerMaintenance() {
   if (!navigator.onLine || document.visibilityState !== 'visible') return;
   if (!appStore.isHydrated) await appStore.hydrate();
   void syncLocalLessons().catch(() => undefined);
-  await runServerMaintenance(async () => {
+  await runDailyMaintenanceBatch(async () => {
     const syncResults = await settleTasks<unknown>([
       () => appStore.refreshMyShiftActivity(false),
       () => appStore.refreshRemoteLearningState(),
@@ -461,7 +461,7 @@ async function runDailyServerMaintenance() {
       || (await pendingMovieLearningReportCount()) > 0) {
       throw new Error('Learning data remains queued for synchronization');
     }
-  }, { scope: appStore.studentId }).catch(() => undefined);
+  }, appStore.studentId).catch(() => undefined);
 }
 
 </script>

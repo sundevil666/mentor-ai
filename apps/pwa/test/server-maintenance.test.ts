@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
-import { isServerMaintenanceDue, runServerMaintenance, serverMaintenanceIntervalMs } from '../src/services/server-maintenance.js';
+import { isServerMaintenanceDue, runDailyMaintenanceBatch, runServerMaintenance, serverMaintenanceIntervalMs } from '../src/services/server-maintenance.js';
 
 describe('daily server maintenance gate', () => {
   const values = new Map<string, string>();
@@ -32,6 +32,27 @@ describe('daily server maintenance gate', () => {
     assert.equal(await runServerMaintenance(async () => { calls++; }), false);
     assert.equal(await runServerMaintenance(async () => { calls++; }, { force: true }), true);
     assert.equal(calls, 1);
+  });
+
+  it('limits the full database batch to one attempt per day even after a quota failure', async () => {
+    const startedAt = Date.parse('2026-09-11T08:00:00.000Z');
+    const scope = 'student-with-pending-data';
+    let batchCalls = 0;
+    const failedBatch = async () => {
+      batchCalls += 1;
+      throw new Error('database quota exceeded');
+    };
+
+    await assert.rejects(runDailyMaintenanceBatch(failedBatch, scope, () => new Date(startedAt)));
+    for (const elapsed of [60_000, 15 * 60_000, 60 * 60_000, serverMaintenanceIntervalMs - 1]) {
+      assert.equal(await runDailyMaintenanceBatch(failedBatch, scope, () => new Date(startedAt + elapsed)), false);
+    }
+    assert.equal(batchCalls, 1);
+
+    const resumedAt = startedAt + serverMaintenanceIntervalMs;
+    assert.equal(await runDailyMaintenanceBatch(async () => { batchCalls += 1; }, scope, () => new Date(resumedAt)), true);
+    assert.equal(await runDailyMaintenanceBatch(async () => { batchCalls += 1; }, scope, () => new Date(resumedAt + 60_000)), false);
+    assert.equal(batchCalls, 2);
   });
 
   it('keeps account and book-library windows independent', async () => {

@@ -38,6 +38,15 @@ export function runServerMaintenance(
   return operation;
 }
 
+// The full synchronization batch must never bypass the daily database budget.
+export function runDailyMaintenanceBatch(
+  work: () => Promise<void>,
+  scope: string,
+  now?: () => Date,
+): Promise<boolean> {
+  return runServerMaintenance(work, { scope, now });
+}
+
 function readState(scope = ''): MaintenanceState {
   if (typeof localStorage === 'undefined') return { completedAt: null };
   try {
