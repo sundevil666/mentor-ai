@@ -854,7 +854,7 @@ body .q-menu {
 
 .header-level-trend {
   flex: 0 0 auto;
-  margin: 0 6px;
+  margin: 5px 8px;
   white-space: nowrap;
 }
 
@@ -868,22 +868,22 @@ body .q-menu {
   cursor: pointer;
   display: inline-flex;
   font-weight: 700;
-  gap: 9px;
-  min-height: 44px;
-  padding: 4px 9px 10px;
+  gap: 7px;
+  min-height: 38px;
+  padding: 3px 9px 8px;
   position: relative;
   --progress-color: var(--app-primary);
 }
 
 .level-trend > span:not(.level-trend__track) { position: relative; }
 .level-trend__readout { align-items: flex-start; display: flex; flex-direction: column; gap: 1px; line-height: 1.15; }
-.level-trend__label { font-size: 0.9rem; }
+.level-trend__label { font-size: 0.83rem; }
 .level-trend__motion { color: var(--app-muted-strong); font-size: 0.72rem; font-weight: 750; }
 .level-trend__motion--growth { color: #15804a; }
 .level-trend__motion--regression { color: #d33b3b; }
 .level-trend__motion--stagnation { color: #a6720c; }
 .level-trend__motion-arrow { display: inline-block; font-size: 1rem; line-height: 0.7; margin-right: 2px; }
-.level-trend__gauge { background: linear-gradient(90deg, #df6262 0%, #df6262 32%, #d7a940 45%, #d7a940 55%, #3caa70 68%, #3caa70 100%); border-radius: 6px 6px 2px 2px; flex: 0 0 52px; height: 8px; opacity: 0.9; }
+.level-trend__gauge { background: linear-gradient(90deg, #df6262 0%, #df6262 32%, #d7a940 45%, #d7a940 55%, #3caa70 68%, #3caa70 100%); border-radius: 6px 6px 2px 2px; flex: 0 0 44px; height: 7px; opacity: 0.9; }
 .level-trend__gauge-needle { background: var(--app-text); border: 2px solid var(--app-surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--app-text); height: 13px; left: var(--gauge-position); position: absolute; top: -3px; transform: translateX(-50%); transition: left 550ms ease; width: 13px; }
 .level-trend__track { background: var(--app-border); border-radius: 2px; bottom: 1px; height: 3px; left: 3px; pointer-events: none; position: absolute; right: 3px; }
 .level-trend__track-fill { background: var(--progress-color); border-radius: inherit; height: 100%; left: 0; position: absolute; top: 0; }
@@ -898,6 +898,13 @@ body .q-menu {
 .level-trend--growth { --progress-color: #21a35b; }
 .level-trend--regression { --progress-color: #e34f4f; }
 .level-trend--stagnation { --progress-color: #d29a21; }
+body.body--dark .level-trend--growth { --progress-color: #83e6ae; }
+body.body--dark .level-trend--regression { --progress-color: #ffaaa6; }
+body.body--dark .level-trend--stagnation { --progress-color: #f3cf76; }
+body.body--dark .level-trend__motion--growth,
+body.body--dark .level-trend__motion--regression,
+body.body--dark .level-trend__motion--stagnation { color: var(--progress-color); }
+body.body--dark .level-trend__gauge { background: linear-gradient(90deg, #f58f8a 0%, #f58f8a 32%, #e6bf6c 45%, #e6bf6c 55%, #77dba4 68%, #77dba4 100%); }
 .level-trend--growth, .level-trend--regression, .level-trend--stagnation {
   background: color-mix(in srgb, var(--progress-color) var(--momentum-tint), var(--app-surface));
   box-shadow: 0 0 12px color-mix(in srgb, var(--progress-color) var(--momentum-glow), transparent);
@@ -4545,14 +4552,20 @@ body.body--dark .personal-reader__lookup-error {
   }
 
   .app-header .header-level-trend {
-    flex: 1 0 100%;
-    font-size: 0.95rem;
+    flex: 0 1 320px;
+    font-size: 0.82rem;
     justify-content: center;
-    margin: 0 0 5px;
-    min-height: 36px;
+    margin: 8px auto 11px;
+    max-width: calc(100% - 24px);
+    min-height: 38px;
+    min-width: 0;
     order: 10;
-    white-space: normal;
+    white-space: nowrap;
   }
+
+  .app-header .level-trend__readout { min-width: 0; overflow: hidden; }
+  .app-header .level-trend__label,
+  .app-header .level-trend__motion { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
   .learning-balance-page { padding: 18px 14px calc(104px + env(safe-area-inset-bottom)); }
   .learning-balance-hero { align-items: flex-start; }
