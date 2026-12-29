@@ -22,6 +22,8 @@ Never introduce Slovak or any other third language into learner-facing content u
 
 ## Mentor-led lesson planning
 
+For speaking-first planning and the current implementation audit, follow [README_SPEAKING_LEARNING_AUDIT.md](README_SPEAKING_LEARNING_AUDIT.md). Keep individual evidence and lesson plans under `.ai/private/`.
+
 Before planning a personalized lesson, read `.ai/private/README_ENGLISH_LESSON_WORKFLOW.md` and refresh the available learning evidence in its required order. Analyze results, activity, recent lessons, and prerequisite skills together. Treat a learner's requested topic as useful input, while taking responsibility for recommending the next topic, lesson length, difficulty, and timing. Explain a different recommendation briefly and concretely when the evidence supports it. Do not infer mastery or lack of motivation from a single result or a quiet day.
 
 Teach the intended meaning and use of a construction, not just its answer pattern. Keep explanations short: what a speaker means, when to use it, a compact formula, and one natural example. When nearby constructions are easily confused, add one contrasting example that makes the choice clear. For example, distinguish a real possibility (`If it rains, I'll stay home`) from an imagined situation (`If it rained, I would stay home`); explain `would` as part of that imagined result, not as a synonym for every conditional sentence. Then test the choice in a new context without showing the model answer first.
