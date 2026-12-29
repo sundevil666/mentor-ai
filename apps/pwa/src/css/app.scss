@@ -336,9 +336,16 @@ body .q-menu {
   order: 2;
 }
 
-.app-header .header-level-trend {
-  order: 3;
+.app-header .header-progress-row {
+  align-items: center;
+  background: color-mix(in srgb, var(--app-surface-soft) 32%, var(--app-surface));
+  border-top: 1px solid var(--app-border);
+  display: flex;
+  justify-content: center;
+  padding: 8px 16px 10px;
 }
+
+.app-header .header-progress-row .header-level-trend { max-width: min(440px, 100%); width: 100%; }
 
 .app-header .more-nav-button {
   order: 4;
@@ -854,7 +861,7 @@ body .q-menu {
 
 .header-level-trend {
   flex: 0 0 auto;
-  margin: 5px 8px;
+  margin: 0;
   white-space: nowrap;
 }
 
@@ -869,8 +876,8 @@ body .q-menu {
   display: inline-flex;
   font-weight: 700;
   gap: 7px;
-  min-height: 38px;
-  padding: 3px 9px 8px;
+  min-height: 42px;
+  padding: 5px 12px 10px;
   position: relative;
   --progress-color: var(--app-primary);
 }
@@ -4552,16 +4559,15 @@ body.body--dark .personal-reader__lookup-error {
   }
 
   .app-header .header-level-trend {
-    flex: 0 1 320px;
     font-size: 0.82rem;
     justify-content: center;
-    margin: 8px auto 11px;
-    max-width: calc(100% - 24px);
-    min-height: 38px;
+    min-height: 42px;
     min-width: 0;
-    order: 10;
     white-space: nowrap;
   }
+
+  .app-header .header-progress-row { padding: 10px 20px 13px; }
+  .app-header .header-progress-row .header-level-trend { max-width: 360px; }
 
   .app-header .level-trend__readout { min-width: 0; overflow: hidden; }
   .app-header .level-trend__label,
