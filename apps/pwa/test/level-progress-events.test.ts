@@ -17,6 +17,8 @@ it('logs a reading gain once and keeps its direction visible', () => {
     { ...activity, readingSeconds: 1200 }, '2026-12-01', new Date('2026-12-02T10:20:00Z'));
   const result = updateProgressSnapshot(first, next, new Date('2026-12-02T10:20:00Z'));
   assert.equal(result.event?.kind, 'growth');
+  assert.equal(result.event?.percentDelta, 0.2);
+  assert.equal(result.event?.daysDelta, 0.7);
   assert.match(result.event!.reason, /чтение, \+20 мин/);
   assert.equal(updateProgressSnapshot(result.snapshot, next, new Date('2026-12-02T10:21:00Z')).event, null);
   assert.deepEqual(progressMomentum(result.snapshot.events), { kind: 'growth', streak: 1 });
@@ -66,6 +68,8 @@ it('logs regression after a review and one stagnation event after seven days', (
     activity, '2026-12-03', new Date('2026-12-03T10:00:00Z'));
   const review = updateProgressSnapshot(first, lower, new Date('2026-12-03T10:00:00Z'));
   assert.equal(review.event?.kind, 'regression');
+  assert.equal(review.event?.percentDelta, -3);
+  assert.equal(review.event?.daysDelta, -10);
   assert.match(review.event!.reason, /Корректировка/);
   const idle = updateProgressSnapshot(review.snapshot, lower, new Date('2026-12-10T10:00:00Z'));
   assert.equal(idle.event?.kind, 'stagnation');

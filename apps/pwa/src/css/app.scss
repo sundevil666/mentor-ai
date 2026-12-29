@@ -868,21 +868,25 @@ body .q-menu {
   cursor: pointer;
   display: inline-flex;
   font-weight: 700;
-  gap: 3px;
-  min-height: 30px;
+  gap: 9px;
+  min-height: 44px;
   padding: 4px 9px 10px;
   position: relative;
   --progress-color: var(--app-primary);
 }
 
 .level-trend > span:not(.level-trend__track) { position: relative; }
+.level-trend__readout { align-items: flex-start; display: flex; flex-direction: column; gap: 1px; line-height: 1.15; }
+.level-trend__label { font-size: 0.9rem; }
+.level-trend__motion { color: var(--app-muted-strong); font-size: 0.72rem; font-weight: 750; }
+.level-trend__motion--growth { color: #15804a; }
+.level-trend__motion--regression { color: #d33b3b; }
+.level-trend__motion--stagnation { color: #a6720c; }
+.level-trend__motion-arrow { display: inline-block; font-size: 1rem; line-height: 0.7; margin-right: 2px; }
+.level-trend__gauge { background: linear-gradient(90deg, #df6262 0%, #df6262 32%, #d7a940 45%, #d7a940 55%, #3caa70 68%, #3caa70 100%); border-radius: 6px 6px 2px 2px; flex: 0 0 52px; height: 8px; opacity: 0.9; }
+.level-trend__gauge-needle { background: var(--app-text); border: 2px solid var(--app-surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--app-text); height: 13px; left: var(--gauge-position); position: absolute; top: -3px; transform: translateX(-50%); transition: left 550ms ease; width: 13px; }
 .level-trend__track { background: var(--app-border); border-radius: 2px; bottom: 1px; height: 3px; left: 3px; pointer-events: none; position: absolute; right: 3px; }
 .level-trend__track-fill { background: var(--progress-color); border-radius: inherit; height: 100%; left: 0; position: absolute; top: 0; }
-.level-trend__track-step { background: var(--progress-color); border-radius: 2px; bottom: 0; position: absolute; transform: translateX(-50%); width: 3px; }
-.level-trend__track-step--1 { height: 5px; opacity: 0.4; }
-.level-trend__track-step--2 { height: 7px; opacity: 0.7; }
-.level-trend__track-step--3 { height: 9px; opacity: 1; }
-.level-trend__track-step--inactive { opacity: 0.12; }
 .level-trend__track-point { background: var(--progress-color); border: 1px solid var(--app-surface); border-radius: 50%; bottom: -3px; height: 9px; position: absolute; transform: translateX(-50%); width: 9px; }
 .level-trend:hover { border-color: var(--app-primary); }
 .level-trend:focus-visible { outline: 3px solid var(--app-primary); outline-offset: 2px; }
@@ -909,6 +913,7 @@ body .q-menu {
 }
 @media (prefers-reduced-motion: reduce) {
   .level-trend--burst, .level-trend--growth, .level-trend--regression, .level-trend--stagnation { animation: none; }
+  .level-trend__gauge-needle { transition: none; }
 }
 
 .q-dialog__inner--minimized > .level-progress-dialog {

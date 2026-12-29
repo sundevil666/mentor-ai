@@ -9,6 +9,8 @@ export interface ProgressEvent {
   progressPercent: number;
   daysRemaining: number | null;
   streak?: number;
+  percentDelta?: number;
+  daysDelta?: number;
 }
 export interface ProgressSnapshot {
   stage: string;
@@ -62,6 +64,7 @@ export function updateProgressSnapshot(previous: ProgressSnapshot, current: Prog
     const kind = direction > 0 ? 'growth' : 'regression';
     event = { kind, at: now.toISOString(), reason: describeChange(previous, current, kind),
       progressPercent: current.progressPercent, daysRemaining: current.daysRemaining,
+      percentDelta, daysDelta,
       streak: previous.events[0]?.kind === kind ? progressMomentum(previous.events).streak + 1 : 1 };
   } else if (current.completedLessons > (previous.completedLessons ?? current.completedLessons)) {
     const count = current.completedLessons - (previous.completedLessons ?? 0);
