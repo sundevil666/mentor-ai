@@ -126,7 +126,3 @@ export function startSherpaReadingTranscriber(stream: MediaStream, options: Sher
     }, 60_000);
   }
 }
-
-export function isSherpaReaderExperiment(): boolean {
-  return true;
-}

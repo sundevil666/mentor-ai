@@ -32,9 +32,6 @@ export default configure(() => ({
   devServer: {
     open: false,
     port: 9000,
-    headers: {
-      'Document-Isolation-Policy': 'isolate-and-credentialless',
-    },
   },
   pwa: {
     workboxMode: 'InjectManifest',
@@ -42,7 +39,7 @@ export default configure(() => ({
       cfg.target = 'es2022';
     },
     extendInjectManifestOptions(cfg) {
-      cfg.globIgnores = [...(cfg.globIgnores ?? []), 'sherpa/**', 'moonshine/**'];
+      cfg.globIgnores = [...(cfg.globIgnores ?? []), 'sherpa/**'];
     },
     injectPwaMetaTags: true,
     swFilename: 'sw.js',

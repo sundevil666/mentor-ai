@@ -65,15 +65,7 @@
     {
       "src": "^/(?:index\\.html)?$",
       "headers": {
-        "Cache-Control": "no-cache, no-store, must-revalidate",
-        "Document-Isolation-Policy": "isolate-and-credentialless"
-      },
-      "continue": true
-    },
-    {
-      "src": "^/reading(?:/.*)?$",
-      "headers": {
-        "Document-Isolation-Policy": "isolate-and-credentialless"
+        "Cache-Control": "no-cache, no-store, must-revalidate"
       },
       "continue": true
     },

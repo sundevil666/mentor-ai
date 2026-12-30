@@ -458,40 +458,6 @@
           </header>
 
           <section class="personal-reader__speech-coach" :class="`personal-reader__speech-coach--${readingSpeechStatus}`" aria-live="polite" aria-label="Reading pronunciation coach">
-            <div class="personal-reader__recognition-test gt-sm">
-              <q-select
-                v-model="readingRecognitionEngine"
-                :options="readingRecognitionOptions"
-                emit-value
-                map-options
-                dense
-                outlined
-                label="Recognition test"
-                :disable="readingSpeechActive"
-                @update:model-value="onReadingRecognitionEngineChanged"
-              />
-              <span class="personal-reader__recognition-current" role="status">Текущая модель: {{ readingRecognitionLabel }}</span>
-              <q-btn
-                v-if="!readingSpeechActive"
-                flat
-                dense
-                no-caps
-                icon="replay"
-                label="Повторить"
-                title="Start this page again with another recognizer"
-                @click="repeatReadingSpeechPage"
-              />
-              <q-btn
-                v-if="readingDiagnosticRuns.length"
-                flat
-                dense
-                no-caps
-                icon="download"
-                :label="`Лог (${readingDiagnosticRuns.length})`"
-                title="Download local reading recognition diagnostics"
-                @click="downloadReadingDiagnostics"
-              />
-            </div>
             <div class="personal-reader__reading-actions">
               <button
                 class="personal-reader__speech-orb"
@@ -729,10 +695,7 @@ import { createDailyReadingProgress, dailyReadingTargetWords, dailyWordsRead, lo
 import { ReadingPageSpeech, type ReadingPageWord } from 'src/services/reading-page-speech';
 import { readReadingPageSummaries, saveReadingPageSummary } from 'src/services/reading-page-speech-outbox';
 import { activeReadingHighlightIndexes, immediateReadingInterimWords, tokenizeReadingSpeech } from 'src/services/reading-speech-tracker';
-import type { MicTranscriber } from '@moonshine-ai/moonshine-wasm';
 import { syncPersonalBookCloud } from 'src/services/personal-book-cloud-sync';
-import { isSpeechRecognitionAvailable, startContinuousSpeechRecognition, type ContinuousSpeechRecognition } from 'src/services/speech-recognition';
-import { startLocalReadingTranscriber, type LocalReadingTranscriber } from 'src/services/local-reading-transcriber';
 import { startSherpaReadingTranscriber, type SherpaReadingTranscriber } from 'src/services/sherpa-reading-transcriber';
 import { calculateReaderPageCount, calculateReaderPaginationGeometry, calculateReaderResumeScrollTop, chooseReaderPersistedWordIndex, chooseReaderSpeechStartAnchor, chooseReaderStopWordIndex, shouldRecordCompletedReaderPage } from 'src/services/reader-pagination';
 import { calculateReaderDragOffset, detectReaderSwipe, isReaderHorizontalDrag, isReaderHorizontalWheel, normalizeReaderWheelDelta, readerTouchDestination, readerWheelDestination, readerWheelTurnQuietMs, isReaderWheelTurnContinuation, shouldCommitReaderWheel, type ReaderSwipePoint } from 'src/services/reader-swipe';
@@ -825,91 +788,10 @@ const readerLookupRetryAvailable = ref(false);
 const readerLookupSignInRequired = ref(false);
 const myMemoryUsage = ref(readMyMemoryUsage());
 function loadTranslationUsage() { myMemoryUsage.value = readMyMemoryUsage(); }
-function formatCharacterCount(value: number) {
-  return new Intl.NumberFormat('en-US').format(value);
-}
 const readerFontSize = ref(20);
 const readingMode = ref(false);
 const readerSidebarScale = ref(readReaderSidebarScale());
 type ReadingSpeechStatus = 'idle' | 'requesting' | 'listening' | 'noise' | 'paused' | 'error';
-type ReadingRecognitionEngine = 'sherpa' | 'whisper' | 'moonshine-small' | 'moonshine-medium';
-const readingRecognitionOptions = [
-  { label: 'Sherpa (current)', value: 'sherpa' },
-  { label: 'Whisper Base', value: 'whisper' },
-  { label: 'Moonshine Small', value: 'moonshine-small' },
-  { label: 'Moonshine Medium', value: 'moonshine-medium' },
-];
-const readingRecognitionEngine = ref<ReadingRecognitionEngine>('sherpa');
-const readingRecognitionLabel = computed(() => readingRecognitionOptions.find((option) => option.value === readingRecognitionEngine.value)?.label ?? readingRecognitionEngine.value);
-function onReadingRecognitionEngineChanged() {
-  Notify.create({ type: 'info', icon: 'graphic_eq', message: `Модель переключена: ${readingRecognitionLabel.value}`, timeout: 3_000 });
-}
-type ReadingDiagnosticEvent = {
-  ms: number;
-  page: number;
-  kind: string;
-  text?: string;
-  matched?: number[];
-  nextWord?: string;
-  reference?: string[];
-};
-type ReadingDiagnosticRun = {
-  model: ReadingRecognitionEngine;
-  book: string;
-  startedAt: string;
-  dailyWordsAtStart: number;
-  events: ReadingDiagnosticEvent[];
-};
-const readingDiagnosticRuns = ref<ReadingDiagnosticRun[]>([]);
-let readingDiagnosticActiveRun: ReadingDiagnosticRun | null = null;
-let readingDiagnosticStartedAt = 0;
-let readingDiagnosticLastPartialAt = -Infinity;
-function logReadingDiagnostic(kind: string, detail: Omit<ReadingDiagnosticEvent, 'ms' | 'page' | 'kind'> = {}) {
-  const run = readingDiagnosticActiveRun;
-  if (!run || run.events.length >= 4000) return;
-  const ms = Math.round(performance.now() - readingDiagnosticStartedAt);
-  if (kind === 'partial') {
-    if (ms - readingDiagnosticLastPartialAt < 300) return;
-    readingDiagnosticLastPartialAt = ms;
-  }
-  const page = currentBookPageIndex.value + 1;
-  const previous = run.events.at(-1);
-  if (previous?.kind === kind && previous.page === page && previous.text === detail.text && previous.text !== undefined) return;
-  run.events.push({ ms, page, kind, ...detail, ...(detail.text ? { text: detail.text.slice(0, 400) } : {}) });
-}
-function downloadReadingDiagnostics() {
-  if (!readingDiagnosticRuns.value.length) return;
-  const data = {
-    format: 'mentor-reader-asr-test-v1',
-    note: 'Local diagnostic export. Transcripts are recognizer output, not proof of pronunciation. No audio is included.',
-    dailyWordsAtExport: dailyReadingWords.value,
-    runs: readingDiagnosticRuns.value.map((run) => ({
-      ...run,
-      firstTranscriptMs: run.events.find((event) => event.kind === 'partial' || event.kind === 'final')?.ms ?? null,
-      firstHighlightMs: run.events.find((event) => (event.matched?.length ?? 0) > 0)?.ms ?? null,
-      highlightedWords: run.events.reduce((count, event) => count + (event.matched?.length ?? 0), 0),
-      pages: [...new Set(run.events.map((event) => event.page))].map((page) => {
-        const events = run.events.filter((event) => event.page === page);
-        const openedAt = events.find((event) => event.kind === 'start' || event.kind === 'page')?.ms ?? events[0]?.ms ?? 0;
-        const firstTranscript = events.find((event) => event.kind === 'partial' || event.kind === 'final');
-        const firstHighlight = events.find((event) => (event.matched?.length ?? 0) > 0);
-        return {
-          page,
-          referenceWords: events.find((event) => event.reference)?.reference?.length ?? null,
-          firstTranscriptAfterPageMs: firstTranscript ? firstTranscript.ms - openedAt : null,
-          firstHighlightAfterPageMs: firstHighlight ? firstHighlight.ms - openedAt : null,
-          highlightedWords: new Set(events.flatMap((event) => event.matched ?? [])).size,
-        };
-      }),
-    })),
-  };
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `mentor-reader-asr-${new Date().toISOString().replaceAll(':', '-')}.json`;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 type RenderedReaderToken = { text: string; isWord: boolean; wordIndex?: number };
 const readingSpeechStatus = ref<ReadingSpeechStatus>('idle');
 const readingSpeechTransitioning = ref(false);
@@ -928,11 +810,7 @@ let readingPageSpeech: ReadingPageSpeech | null = null;
 let readerPageWordCache = new Map<number, ReadingPageWord[]>();
 let syncedReaderPositionWordIndex = -1;
 let syncedReaderPositionUpdatedAt: string | undefined;
-let readingSpeechRecognition: ContinuousSpeechRecognition | null = null;
-let localReadingTranscriber: LocalReadingTranscriber | null = null;
 let sherpaReadingTranscriber: SherpaReadingTranscriber | null = null;
-let moonshineReadingTranscriber: MicTranscriber | null = null;
-let moonshineProcessedWordCount = 0;
 let readingSpeechSherpaStopping = false;
 let readingSpeechStream: MediaStream | null = null;
 let readingSpeechAudioContext: AudioContext | null = null;
@@ -1658,7 +1536,6 @@ function goToBookPage(pageIndex: number | null, smooth = true) {
   if (pageIndex === null || !Number.isInteger(pageIndex)) return;
   refreshReadingDay();
   const destinationPageIndex = Math.max(0, Math.min(readerPageCount.value - 1, pageIndex));
-  const previousPageIndex = currentBookPageIndex.value;
   if (destinationPageIndex !== currentBookPageIndex.value) {
     saveReadingPageSpeech();
     const resumePageIndex = getReaderWordPageIndex(resumeWordIndex.value);
@@ -1679,9 +1556,6 @@ function goToBookPage(pageIndex: number | null, smooth = true) {
   const destinationWordIndex = getReaderPageWordAnchor(destinationPageIndex);
   readingSpeechAnchor.value = destinationWordIndex >= 0 ? destinationWordIndex : readingSpeechAnchor.value;
   loadReadingPageSpeech(destinationPageIndex);
-  if (readingDiagnosticActiveRun && destinationPageIndex !== previousPageIndex) {
-    logReadingDiagnostic('page', { reference: getReadingPageWords(destinationPageIndex).map((word) => word.text).slice(0, 500) });
-  }
   sherpaReadingTranscriber?.reset();
   resetSherpaReadingFragment();
   activeReaderWordIndexes.value = new Set();
@@ -1844,30 +1718,6 @@ function isReaderSelection(selection: Selection) {
   const paper = readerPaper.value;
   return Boolean(paper && selection.anchorNode && selection.focusNode && paper.contains(selection.anchorNode) && paper.contains(selection.focusNode));
 }
-function getWordAtPoint(x: number, y: number) {
-  const documentWithCaret = document as Document & {
-    caretRangeFromPoint?: (clientX: number, clientY: number) => Range | null;
-    caretPositionFromPoint?: (clientX: number, clientY: number) => { offsetNode: Node; offset: number } | null;
-  };
-  let node: Node | null = null;
-  let offset = 0;
-  const range = documentWithCaret.caretRangeFromPoint?.(x, y);
-  if (range) {
-    node = range.startContainer;
-    offset = range.startOffset;
-  } else {
-    const position = documentWithCaret.caretPositionFromPoint?.(x, y);
-    node = position?.offsetNode ?? null;
-    offset = position?.offset ?? 0;
-  }
-  if (!node || node.nodeType !== Node.TEXT_NODE || !readerPaper.value?.contains(node)) return '';
-  const text = node.textContent ?? '';
-  const matches = Array.from(text.matchAll(/[\p{L}]+(?:[-'’][\p{L}]+)*/gu));
-  return matches.find((match) => {
-    const start = match.index ?? 0;
-    return offset >= start && offset <= start + match[0].length;
-  })?.[0] ?? '';
-}
 function normalizeReaderSelection(value: string) {
   return value.replace(/\s+/g, ' ').trim().slice(0, 500);
 }
@@ -1908,7 +1758,6 @@ async function selectReaderText(rawText: string, speakImmediately: boolean, word
       suppressListening: shouldResumeReadingSpeech ? () => {
         readingSpeechSuppressedForLookup = true;
         sherpaReadingTranscriber?.suspend();
-        moonshineReadingTranscriber?.mute(true);
         readingSpeechLevel.value = 0;
         readingSpeechFlow.value = 0;
         readingSpeechHearing.value = false;
@@ -1963,7 +1812,6 @@ async function selectReaderText(rawText: string, speakImmediately: boolean, word
     if (requestId === readerLookupRequestId && readingSpeechSuppressedForLookup) {
       readingSpeechSuppressedForLookup = false;
       sherpaReadingTranscriber?.resume();
-      moonshineReadingTranscriber?.mute(false);
       if (readingSpeechActive.value) readingSpeechMessage.value = 'Read aloud. Recognition is ready.';
     }
   }
@@ -2206,16 +2054,9 @@ async function toggleReadingSpeech() {
   if (readingSpeechStatus.value !== 'requesting') readingSpeechTransitioning.value = false;
 }
 async function startReadingSpeech() {
-  if (readingSpeechRecognition || readingSpeechStream || !readingMode.value) return;
+  if (readingSpeechStream || !readingMode.value) return;
   const sessionId = ++readingSpeechSessionId;
   readingSpeechSherpaStopping = false;
-  // Reading needs streaming results to keep word highlighting responsive.
-  // Whisper Base remains the lesson recognizer; use the bundled streaming
-  // reader model here rather than waiting for downloaded batch recognition.
-  const useSherpaRecognition = readingRecognitionEngine.value === 'sherpa';
-  const useMoonshineRecognition = readingRecognitionEngine.value.startsWith('moonshine');
-  const useBrowserRecognition = !useSherpaRecognition && !useMoonshineRecognition && readingRecognitionEngine.value !== 'whisper' && isSpeechRecognitionAvailable();
-  const useLocalRecognition = readingRecognitionEngine.value === 'whisper' || (!useSherpaRecognition && !useMoonshineRecognition && !useBrowserRecognition);
   activeReaderWordIndexes.value = new Set();
   resetReadingSpeechPace();
   loadReadingPageSpeech(currentBookPageIndex.value);
@@ -2230,169 +2071,7 @@ async function startReadingSpeech() {
   });
   readingSpeechAnchor.value = readingPageSpeech?.nextIndex ?? readingSpeechAnchor.value;
   resetSherpaReadingFragment();
-  moonshineProcessedWordCount = 0;
-  readingDiagnosticStartedAt = performance.now();
-  readingDiagnosticLastPartialAt = -Infinity;
-  readingDiagnosticActiveRun = {
-    model: readingRecognitionEngine.value,
-    book: selectedBook.value?.title ?? '',
-    startedAt: new Date().toISOString(),
-    dailyWordsAtStart: dailyReadingWords.value,
-    events: [],
-  };
-  readingDiagnosticRuns.value.push(readingDiagnosticActiveRun);
-  if (readingDiagnosticRuns.value.length > 16) readingDiagnosticRuns.value.shift();
-  logReadingDiagnostic('start', { reference: getReadingPageWords(currentBookPageIndex.value).map((word) => word.text).slice(0, 500) });
-  if (useMoonshineRecognition) {
-    readingSpeechStatus.value = 'requesting';
-    readingSpeechMessage.value = 'Loading Moonshine speech model…';
-    const moonshineEngine = readingRecognitionEngine.value === 'moonshine-medium' ? 'moonshine-medium' : 'moonshine-small';
-    const modelName = readingRecognitionEngine.value === 'moonshine-medium' ? 'Medium' : 'Small';
-    if (!crossOriginIsolated) {
-      logReadingDiagnostic('error', { text: 'Browser is not cross-origin isolated.' });
-      readingSpeechStatus.value = 'error';
-      readingSpeechMessage.value = 'Moonshine needs a current Chrome or Edge desktop browser. Reload this page there and try again.';
-      readingSpeechTransitioning.value = false;
-      return;
-    }
-    const moduleUrl = '/moonshine/index.js';
-    const moonshineModule = await import(/* @vite-ignore */ moduleUrl).catch((error: unknown) => {
-      if (sessionId === readingSpeechSessionId) {
-        logReadingDiagnostic('error', { text: microphoneErrorDetails(error) });
-        stopReadingSpeech('error');
-        readingSpeechMessage.value = `Moonshine could not load: ${microphoneErrorDetails(error)}`;
-        readingSpeechTransitioning.value = false;
-      }
-      return null;
-    }) as typeof import('@moonshine-ai/moonshine-wasm') | null;
-    if (!moonshineModule || sessionId !== readingSpeechSessionId) return;
-    const { MicTranscriber: MoonshineMicTranscriber, ModelArch } = moonshineModule;
-    const mic = new MoonshineMicTranscriber()
-      .language('en')
-      .modelArch(modelName === 'Medium' ? ModelArch.MediumStreaming : ModelArch.SmallStreaming)
-      .audioConstraints({ echoCancellation: true, noiseSuppression: true })
-      .onText((transcript) => {
-        if (sessionId !== readingSpeechSessionId || !shouldProcessReadingTranscript(readingSpeechSuppressedForLookup)) return;
-        logReadingDiagnostic('partial', { text: transcript });
-        updateReadingSpeechPace(transcript);
-        const interim = immediateReadingInterimWords(
-          transcript,
-          moonshineProcessedWordCount,
-          readerReferenceWords.value[readingSpeechAnchor.value] ?? '',
-        );
-        moonshineProcessedWordCount = interim.processedWordCount;
-        if (interim.words.length) handleReadingSpeechTranscript(interim.words.join(' '), moonshineEngine);
-      })
-      .onLine((line) => {
-        if (sessionId !== readingSpeechSessionId) return;
-        logReadingDiagnostic('final', { text: line.text });
-        if (shouldProcessReadingTranscript(readingSpeechSuppressedForLookup)) {
-          const words = tokenizeReadingSpeech(line.text);
-          const remaining = words.slice(moonshineProcessedWordCount);
-          if (remaining.length) handleReadingSpeechTranscript(remaining.join(' '), moonshineEngine);
-        }
-        moonshineProcessedWordCount = 0;
-      })
-      .onProgress((fraction) => {
-        if (sessionId === readingSpeechSessionId) {
-          readingSpeechMessage.value = `Loading Moonshine ${modelName}… ${Math.round(fraction * 100)}%`;
-          logReadingDiagnostic('progress', { text: `${Math.round(fraction * 100)}%` });
-        }
-      })
-      .onError((error) => {
-        if (sessionId !== readingSpeechSessionId) return;
-        logReadingDiagnostic('error', { text: error.message });
-        stopReadingSpeech('error');
-        readingSpeechMessage.value = `Moonshine recognition stopped: ${error.message}`;
-        readingSpeechTransitioning.value = false;
-      });
-    moonshineReadingTranscriber = mic;
-    try {
-      await mic.load();
-      if (sessionId !== readingSpeechSessionId) { mic.close(); return; }
-      configureCaptureAudioSession();
-      await mic.start();
-      if (sessionId !== readingSpeechSessionId) { await mic.stop(); mic.close(); return; }
-      logReadingDiagnostic('ready');
-      readingSpeechStatus.value = 'listening';
-      readingSpeechMessage.value = `Moonshine ${modelName} is ready. Read naturally.`;
-    } catch (error) {
-      if (sessionId !== readingSpeechSessionId) return;
-      logReadingDiagnostic('error', { text: microphoneErrorDetails(error) });
-      stopReadingSpeech('error');
-      readingSpeechMessage.value = `Moonshine could not start: ${microphoneErrorDetails(error)}`;
-    } finally {
-      if (sessionId === readingSpeechSessionId) readingSpeechTransitioning.value = false;
-    }
-    return;
-  }
-  if (useBrowserRecognition) {
-    readingSpeechStatus.value = 'requesting';
-    readingSpeechPermissionBlocked.value = false;
-    readingSpeechCaptureUnavailable.value = false;
-    readingSpeechMessage.value = 'Starting browser voice recognition…';
-    try {
-      configureCaptureAudioSession();
-      readingSpeechRecognition = startContinuousSpeechRecognition({
-        lang: 'en-US',
-        onInterim: (transcript) => {
-          if (sessionId !== readingSpeechSessionId) return;
-          logReadingDiagnostic('partial', { text: transcript });
-          updateReadingSpeechPace(transcript);
-        },
-        onFinal: (transcript) => {
-          if (sessionId !== readingSpeechSessionId) return;
-          logReadingDiagnostic('final', { text: transcript });
-          if (!readingSpeechRecognition || !shouldProcessReadingTranscript(readingSpeechSuppressedForLookup)) return;
-          handleReadingSpeechTranscript(transcript, 'browser');
-        },
-        onListeningChange: (listening) => {
-          if (sessionId !== readingSpeechSessionId) return;
-          if (!readingSpeechRecognition && !listening) return;
-          readingSpeechStatus.value = listening ? 'listening' : 'requesting';
-          readingSpeechMessage.value = listening ? 'Read naturally. Matching words are highlighted as you speak.' : 'Reconnecting voice recognition…';
-          if (listening) readingSpeechTransitioning.value = false;
-        },
-        onError: (message) => {
-          if (sessionId !== readingSpeechSessionId) return;
-          logReadingDiagnostic('error', { text: message });
-          stopReadingSpeech('error');
-          readingSpeechCaptureUnavailable.value = isMicrophoneCaptureUnavailable(message);
-          readingSpeechPermissionBlocked.value = !readingSpeechCaptureUnavailable.value && /not-allowed|permission|denied/i.test(message);
-          readingSpeechMessage.value = readingSpeechCaptureUnavailable.value
-            ? 'The microphone service is unavailable. Fully close Mentor AI, reopen it, and try again.'
-            : readingSpeechPermissionBlocked.value
-              ? 'Access is blocked. Tap Fix microphone access for the browser or PWA settings.'
-            : `Speech recognition stopped: ${message}`;
-          Notify.create({ type: 'negative', icon: 'mic', message: readingSpeechMessage.value, timeout: 6_000 });
-          readingSpeechTransitioning.value = false;
-        },
-      });
-      // Browser speech recognition owns its capture. A second stream is only
-      // used for the visual meter where the device permits simultaneous input.
-      if (navigator.mediaDevices?.getUserMedia) {
-        void navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false }).then((stream) => {
-          if (sessionId !== readingSpeechSessionId) {
-            stream.getTracks().forEach((track) => track.stop());
-            return;
-          }
-          readingSpeechStream = stream;
-          void startReadingSpeechMeter(stream, sessionId);
-        }).catch(() => undefined);
-      }
-    } catch (error) {
-      if (sessionId !== readingSpeechSessionId) return;
-      logReadingDiagnostic('error', { text: microphoneErrorDetails(error) });
-      stopReadingSpeech('error');
-      const technicalMessage = microphoneErrorDetails(error);
-      readingSpeechMessage.value = `Speech recognition could not be started: ${technicalMessage}`;
-      readingSpeechTransitioning.value = false;
-      Notify.create({ type: 'negative', icon: 'mic', message: readingSpeechMessage.value, timeout: 8_000 });
-    }
-    return;
-  }
   if (!navigator.mediaDevices?.getUserMedia) {
-    logReadingDiagnostic('error', { text: 'Microphone capture is unavailable in this browser.' });
     readingSpeechStatus.value = 'error';
     readingSpeechMessage.value = 'Safari does not expose microphone capture on this page.';
     readingSpeechTransitioning.value = false;
@@ -2412,11 +2091,9 @@ async function startReadingSpeech() {
     }
     readingSpeechStream = acquiredStream;
     void startReadingSpeechMeter(readingSpeechStream, sessionId);
-    if (useSherpaRecognition) {
-      sherpaReadingTranscriber = startSherpaReadingTranscriber(readingSpeechStream, {
+    sherpaReadingTranscriber = startSherpaReadingTranscriber(readingSpeechStream, {
         onInterim: (transcript) => {
           if (sessionId !== readingSpeechSessionId || !shouldProcessReadingTranscript(readingSpeechSuppressedForLookup)) return;
-          logReadingDiagnostic('partial', { text: transcript });
           updateReadingSpeechPace(transcript);
           const interim = immediateReadingInterimWords(
             transcript,
@@ -2425,19 +2102,17 @@ async function startReadingSpeech() {
           );
           readingSpeechSherpaProcessedWordCount = interim.processedWordCount;
           if (interim.words.length) {
-            handleReadingSpeechTranscript(interim.words.join(' '), 'sherpa-onnx');
+            handleReadingSpeechTranscript(interim.words.join(' '));
           }
         },
         onFinal: (transcript) => {
           if (sessionId !== readingSpeechSessionId) return;
-          logReadingDiagnostic('final', { text: transcript });
           if (!shouldProcessReadingTranscript(readingSpeechSuppressedForLookup)) {
             resetSherpaReadingFragment();
             return;
           }
           handleSherpaFinalTranscript(transcript);
           if (readingSpeechSherpaStopping) {
-            readingDiagnosticActiveRun = null;
             readingSpeechSherpaStopping = false;
             readingSpeechStatus.value = 'paused';
             readingSpeechMessage.value = 'Your highlighted words are kept. Tap Start listening when you are ready.';
@@ -2445,68 +2120,24 @@ async function startReadingSpeech() {
         },
         onReady: () => {
           if (sessionId !== readingSpeechSessionId) return;
-          logReadingDiagnostic('ready');
           readingSpeechStatus.value = 'listening';
           readingSpeechMessage.value = 'Sherpa is ready. Read naturally.';
           readingSpeechTransitioning.value = false;
         },
         onProgress: (message) => {
           if (sessionId !== readingSpeechSessionId) return;
-          logReadingDiagnostic('progress', { text: message });
           readingSpeechStatus.value = 'requesting';
           readingSpeechMessage.value = message;
         },
         onError: (message) => {
           if (sessionId !== readingSpeechSessionId) return;
-          logReadingDiagnostic('error', { text: message });
           stopReadingSpeech('error');
           readingSpeechMessage.value = `Sherpa recognition stopped: ${message}`;
           readingSpeechTransitioning.value = false;
         },
-      });
-    } else if (useLocalRecognition) {
-      const handleWhisperTranscript = (transcript: string) => {
-        if (sessionId !== readingSpeechSessionId || !shouldProcessReadingTranscript(readingSpeechSuppressedForLookup)) {
-          return;
-        }
-        handleReadingSpeechTranscript(transcript, 'device-whisper');
-      };
-      const startOfflineRecognition = () => {
-        if (sessionId !== readingSpeechSessionId || !readingSpeechStream || localReadingTranscriber) return;
-        localReadingTranscriber = startLocalReadingTranscriber(readingSpeechStream, {
-        onTranscript: (transcript) => {
-          logReadingDiagnostic('final', { text: transcript });
-          handleWhisperTranscript(transcript);
-        },
-        onReady: () => {
-          if (sessionId !== readingSpeechSessionId) return;
-          logReadingDiagnostic('ready');
-          readingSpeechStatus.value = 'listening';
-          readingSpeechMessage.value = 'Read aloud. Recognition is ready.';
-          readingSpeechTransitioning.value = false;
-        },
-        onProgress: (message) => {
-          if (sessionId !== readingSpeechSessionId) return;
-          logReadingDiagnostic('progress', { text: message });
-          readingSpeechStatus.value = 'requesting';
-          readingSpeechMessage.value = message;
-        },
-        onError: (message) => {
-          if (sessionId !== readingSpeechSessionId) return;
-          logReadingDiagnostic('error', { text: message });
-          stopReadingSpeech('error');
-          readingSpeechMessage.value = `Offline speech recognition stopped: ${message}`;
-          readingSpeechTransitioning.value = false;
-        },
-        });
-        readingSpeechStatus.value = 'requesting';
-        readingSpeechMessage.value = 'Loading offline speech model…';
-      };
-      startOfflineRecognition();
-    }
+    });
   } catch (error) {
     if (sessionId !== readingSpeechSessionId) return;
-    logReadingDiagnostic('error', { text: microphoneErrorDetails(error) });
     stopReadingSpeech('error');
     readingSpeechCaptureUnavailable.value = isMicrophoneCaptureUnavailable(error);
     readingSpeechPermissionBlocked.value = !readingSpeechCaptureUnavailable.value && isMicrophonePermissionError(error);
@@ -2524,20 +2155,6 @@ async function startReadingSpeech() {
       timeout: 10_000,
     });
   }
-}
-function repeatReadingSpeechPage() {
-  if (readingSpeechActive.value) return;
-  const words = getReadingPageWords(currentBookPageIndex.value);
-  if (!words.length) return;
-  readingPageSpeech = new ReadingPageSpeech(currentBookPageIndex.value, words);
-  spokenReaderWordIndexes.value = new Set();
-  activeReaderWordIndexes.value = new Set();
-  readingSpeechAnchor.value = words[0]!.index;
-  readingSpeechFurthestWordIndex = -1;
-  resetSherpaReadingFragment();
-  moonshineProcessedWordCount = 0;
-  readingSpeechMessage.value = 'Page reset for comparison. Choose a recognizer and start reading.';
-  logReadingDiagnostic('repeat-page', { reference: words.map((word) => word.text).slice(0, 500) });
 }
 function microphoneErrorDetails(error: unknown) {
   if (error instanceof DOMException) return `${error.name}: ${error.message || 'no details'}`;
@@ -2574,20 +2191,11 @@ function isMicrophonePermissionError(error: unknown) {
     ? error.name === 'NotAllowedError' || error.name === 'SecurityError'
     : error instanceof Error && /denied|allowed|permission/i.test(error.message);
 }
-function handleReadingSpeechTranscript(
-  transcript: string,
-  recognitionEngine: 'device-whisper' | 'browser' | 'sherpa-onnx' | 'moonshine-small' | 'moonshine-medium' = 'browser',
-) {
-  const whisperRecognition = recognitionEngine !== 'browser';
+function handleReadingSpeechTranscript(transcript: string) {
   const rawHeardWords = tokenizeReadingSpeech(transcript);
-  if (whisperRecognition) updateReadingSpeechChunkPace(rawHeardWords.length);
+  updateReadingSpeechChunkPace(rawHeardWords.length);
   if (!rawHeardWords.length) return null;
   const confirmedWordIndexes = readingPageSpeech?.match(transcript) ?? [];
-  logReadingDiagnostic('match', {
-    text: transcript,
-    matched: confirmedWordIndexes,
-    nextWord: readerReferenceWords.value[readingPageSpeech?.nextIndex ?? readingSpeechAnchor.value] ?? '',
-  });
   if (!confirmedWordIndexes.length) {
     readingSpeechStatus.value = 'noise';
     readingSpeechMessage.value = 'No matching unread word on this page. Try again.';
@@ -2613,7 +2221,7 @@ function handleReadingSpeechTranscript(
 function handleSherpaFinalTranscript(transcript: string) {
   const finalWords = tokenizeReadingSpeech(transcript);
   const remainingWords = finalWords.slice(readingSpeechSherpaProcessedWordCount);
-  if (remainingWords.length) handleReadingSpeechTranscript(remainingWords.join(' '), 'sherpa-onnx');
+  if (remainingWords.length) handleReadingSpeechTranscript(remainingWords.join(' '));
   resetSherpaReadingFragment();
 }
 
@@ -2693,27 +2301,10 @@ async function startReadingSpeechMeter(stream: MediaStream, sessionId: number) {
 }
 function stopReadingSpeech(status: ReadingSpeechStatus) {
   const flushSherpaFinal = status === 'paused' && Boolean(sherpaReadingTranscriber);
-  logReadingDiagnostic('stop', { text: status });
-  if (!flushSherpaFinal) readingDiagnosticActiveRun = null;
-  else {
-    const pendingRun = readingDiagnosticActiveRun;
-    window.setTimeout(() => {
-      if (readingDiagnosticActiveRun === pendingRun) readingDiagnosticActiveRun = null;
-    }, 3_000);
-  }
   readingSpeechSherpaStopping = flushSherpaFinal;
   if (!flushSherpaFinal) readingSpeechSessionId += 1;
-  readingSpeechRecognition?.stop();
-  readingSpeechRecognition = null;
-  localReadingTranscriber?.stop();
-  localReadingTranscriber = null;
   sherpaReadingTranscriber?.stop(flushSherpaFinal);
   sherpaReadingTranscriber = null;
-  if (moonshineReadingTranscriber) {
-    const mic = moonshineReadingTranscriber;
-    moonshineReadingTranscriber = null;
-    void mic.stop().catch(() => undefined).finally(() => mic.close());
-  }
   readingSpeechSuppressedForLookup = false;
   readingSpeechStream?.getTracks().forEach((track) => track.stop());
   readingSpeechStream = null;
