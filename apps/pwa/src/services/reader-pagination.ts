@@ -65,7 +65,10 @@ export function shouldRecordCompletedReaderPage(input: {
   currentPageIndex: number;
   destinationPageIndex: number;
   resumePageIndex: number;
+  speechActive: boolean;
+  speechAttempted: boolean;
 }) {
+  if (!input.speechActive && !input.speechAttempted) return false;
   if (input.destinationPageIndex <= input.currentPageIndex) return false;
   return input.resumePageIndex < 0
     || input.currentPageIndex >= input.resumePageIndex

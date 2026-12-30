@@ -89,6 +89,8 @@ test('moving forward to a restored marker does not count the earlier page as rea
     currentPageIndex: 3,
     destinationPageIndex: 4,
     resumePageIndex: 4,
+    speechActive: true,
+    speechAttempted: true,
   }), false);
 });
 
@@ -97,6 +99,8 @@ test('moving forward after reaching the restored marker counts the completed pag
     currentPageIndex: 4,
     destinationPageIndex: 5,
     resumePageIndex: 4,
+    speechActive: true,
+    speechAttempted: true,
   }), true);
 });
 
@@ -105,7 +109,26 @@ test('normal forward paging without a restored marker still counts the completed
     currentPageIndex: 3,
     destinationPageIndex: 4,
     resumePageIndex: -1,
+    speechActive: true,
+    speechAttempted: true,
   }), true);
+});
+
+test('a page read with the microphone counts when advancing after stopping it to switch models', () => {
+  assert.equal(shouldRecordCompletedReaderPage({
+    currentPageIndex: 113,
+    destinationPageIndex: 114,
+    resumePageIndex: 113,
+    speechActive: false,
+    speechAttempted: true,
+  }), true);
+  assert.equal(shouldRecordCompletedReaderPage({
+    currentPageIndex: 113,
+    destinationPageIndex: 114,
+    resumePageIndex: 113,
+    speechActive: false,
+    speechAttempted: false,
+  }), false);
 });
 
 test('speech follows the destination page before a smooth scroll finishes', () => {

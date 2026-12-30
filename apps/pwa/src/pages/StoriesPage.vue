@@ -857,6 +857,7 @@ type ReadingDiagnosticRun = {
   model: ReadingRecognitionEngine;
   book: string;
   startedAt: string;
+  dailyWordsAtStart: number;
   events: ReadingDiagnosticEvent[];
 };
 const readingDiagnosticRuns = ref<ReadingDiagnosticRun[]>([]);
@@ -881,6 +882,7 @@ function downloadReadingDiagnostics() {
   const data = {
     format: 'mentor-reader-asr-test-v1',
     note: 'Local diagnostic export. Transcripts are recognizer output, not proof of pronunciation. No audio is included.',
+    dailyWordsAtExport: dailyReadingWords.value,
     runs: readingDiagnosticRuns.value.map((run) => ({
       ...run,
       firstTranscriptMs: run.events.find((event) => event.kind === 'partial' || event.kind === 'final')?.ms ?? null,
@@ -1660,10 +1662,12 @@ function goToBookPage(pageIndex: number | null, smooth = true) {
   if (destinationPageIndex !== currentBookPageIndex.value) {
     saveReadingPageSpeech();
     const resumePageIndex = getReaderWordPageIndex(resumeWordIndex.value);
-    if ((readingSpeechStatus.value === 'listening' || readingSpeechStatus.value === 'noise') && shouldRecordCompletedReaderPage({
+    if (shouldRecordCompletedReaderPage({
       currentPageIndex: currentBookPageIndex.value,
       destinationPageIndex,
       resumePageIndex,
+      speechActive: readingSpeechStatus.value === 'listening' || readingSpeechStatus.value === 'noise',
+      speechAttempted: readingPageSpeech?.attempted ?? false,
     })) recordCompletedReaderPage(currentBookPageIndex.value);
   }
   persistBookProgress();
@@ -2233,6 +2237,7 @@ async function startReadingSpeech() {
     model: readingRecognitionEngine.value,
     book: selectedBook.value?.title ?? '',
     startedAt: new Date().toISOString(),
+    dailyWordsAtStart: dailyReadingWords.value,
     events: [],
   };
   readingDiagnosticRuns.value.push(readingDiagnosticActiveRun);
