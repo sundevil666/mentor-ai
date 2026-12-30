@@ -21,6 +21,16 @@ describe('reading transcript storage', () => {
     assert.equal(saved, undefined);
   });
 
+  it('keeps the Moonshine model variant for reading comparisons', () => {
+    for (const recognitionEngine of ['moonshine-small', 'moonshine-medium']) {
+      const saved = sanitizeReadingTranscript({
+        id: `reading-${recognitionEngine}`, studentId: 'student-1', bookId: 'book-1', pageIndex: 2,
+        text: 'I am reading.', capturedAt: '2026-08-29T12:00:00.000Z', recognitionEngine,
+      }, 'student-1');
+      assert.equal(saved?.recognitionEngine, recognitionEngine);
+    }
+  });
+
   it('publishes transcript batches through the Vercel serverless endpoint', () => {
     const serverlessRoute = readFileSync(new URL('../../../api/synchronization.js', import.meta.url), 'utf8');
     const vercelConfiguration = readFileSync(new URL('../../../vercel.json', import.meta.url), 'utf8');

@@ -1229,7 +1229,7 @@ function sanitizeReadingTranscriptChunk(item: ReadingTranscriptChunk, studentId:
     !Number.isInteger(item.pageIndex) ||
     item.pageIndex < 0 ||
     !Number.isFinite(Date.parse(item.capturedAt)) ||
-    (item.recognitionEngine !== 'device-whisper' && item.recognitionEngine !== 'browser' && item.recognitionEngine !== 'sherpa-onnx')
+    (item.recognitionEngine !== 'device-whisper' && item.recognitionEngine !== 'browser' && item.recognitionEngine !== 'sherpa-onnx' && item.recognitionEngine !== 'moonshine-small' && item.recognitionEngine !== 'moonshine-medium')
   ) return undefined;
   return {
     id: item.id.slice(0, 180),

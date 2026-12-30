@@ -14,7 +14,10 @@ const sherpaAssetNames = new Set([
 ]);
 
 const files = walk(outputDir);
-const ordinaryFiles = files.filter((file) => !sherpaAssetNames.has(relative(outputDir, file)));
+const ordinaryFiles = files.filter((file) => {
+  const asset = relative(outputDir, file);
+  return !sherpaAssetNames.has(asset) && !asset.startsWith('moonshine/');
+});
 const totalBytes = ordinaryFiles.reduce((total, file) => total + statSync(file).size, 0);
 const forbiddenFiles = ordinaryFiles.filter((file) => forbiddenExtensions.has(extname(file)));
 

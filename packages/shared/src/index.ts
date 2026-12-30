@@ -391,7 +391,7 @@ export interface ReadingTranscriptChunk {
   pageIndex: number;
   text: string;
   capturedAt: string;
-  recognitionEngine: 'device-whisper' | 'browser' | 'sherpa-onnx';
+  recognitionEngine: 'device-whisper' | 'browser' | 'sherpa-onnx' | 'moonshine-small' | 'moonshine-medium';
 }
 
 export interface ReadingAttempt {

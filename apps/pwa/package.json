@@ -13,6 +13,7 @@
   "dependencies": {
     "@huggingface/transformers": "^4.2.0",
     "@mentor-ai/shared": "file:../../packages/shared",
+    "@moonshine-ai/moonshine-wasm": "^0.1.6",
     "@quasar/extras": "^1.16.12",
     "fflate": "^0.8.3",
     "idb": "^8.0.0",

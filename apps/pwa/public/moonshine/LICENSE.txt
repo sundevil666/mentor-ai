@@ -1,0 +1,8 @@
+Moonshine Voice JavaScript and WebAssembly runtime, version 0.1.6.
+Copyright (c) Moonshine AI contributors.
+Distributed under the MIT License.
+Source and full license: https://github.com/moonshine-ai/moonshine/blob/main/LICENSE
+
+The English Small Streaming and Medium Streaming speech recognition models are
+downloaded on first use and are also distributed under the MIT License.
+Model license: https://github.com/moonshine-ai/moonshine/blob/main/docs/license.md

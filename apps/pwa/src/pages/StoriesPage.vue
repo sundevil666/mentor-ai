@@ -459,6 +459,29 @@
 
           <section class="personal-reader__speech-coach" :class="`personal-reader__speech-coach--${readingSpeechStatus}`" aria-live="polite" aria-label="Reading pronunciation coach">
             <div class="personal-reader__reading-actions">
+              <q-select
+                class="gt-sm"
+                v-model="readingRecognitionEngine"
+                :options="readingRecognitionOptions"
+                emit-value
+                map-options
+                dense
+                outlined
+                label="Recognition test"
+                :disable="readingSpeechActive"
+                style="min-width: 165px"
+              />
+              <q-btn
+                v-if="!readingSpeechActive"
+                class="gt-sm"
+                flat
+                dense
+                no-caps
+                icon="replay"
+                label="Repeat page"
+                title="Start this page again with another recognizer"
+                @click="repeatReadingSpeechPage"
+              />
               <button
                 class="personal-reader__speech-orb"
                 :class="{
@@ -695,10 +718,11 @@ import { createDailyReadingProgress, dailyReadingTargetWords, dailyWordsRead, lo
 import { ReadingPageSpeech, type ReadingPageWord } from 'src/services/reading-page-speech';
 import { readReadingPageSummaries, saveReadingPageSummary } from 'src/services/reading-page-speech-outbox';
 import { activeReadingHighlightIndexes, immediateReadingInterimWords, tokenizeReadingSpeech } from 'src/services/reading-speech-tracker';
+import type { MicTranscriber } from '@moonshine-ai/moonshine-wasm';
 import { syncPersonalBookCloud } from 'src/services/personal-book-cloud-sync';
 import { isSpeechRecognitionAvailable, startContinuousSpeechRecognition, type ContinuousSpeechRecognition } from 'src/services/speech-recognition';
 import { startLocalReadingTranscriber, type LocalReadingTranscriber } from 'src/services/local-reading-transcriber';
-import { isSherpaReaderExperiment, startSherpaReadingTranscriber, type SherpaReadingTranscriber } from 'src/services/sherpa-reading-transcriber';
+import { startSherpaReadingTranscriber, type SherpaReadingTranscriber } from 'src/services/sherpa-reading-transcriber';
 import { calculateReaderPageCount, calculateReaderPaginationGeometry, calculateReaderResumeScrollTop, chooseReaderPersistedWordIndex, chooseReaderSpeechStartAnchor, chooseReaderStopWordIndex, shouldRecordCompletedReaderPage } from 'src/services/reader-pagination';
 import { calculateReaderDragOffset, detectReaderSwipe, isReaderHorizontalDrag, isReaderHorizontalWheel, normalizeReaderWheelDelta, readerTouchDestination, readerWheelDestination, readerWheelTurnQuietMs, isReaderWheelTurnContinuation, shouldCommitReaderWheel, type ReaderSwipePoint } from 'src/services/reader-swipe';
 import { beginReaderLookupInteraction, shouldProcessReadingTranscript } from 'src/services/reader-lookup-interaction';
@@ -797,6 +821,14 @@ const readerFontSize = ref(20);
 const readingMode = ref(false);
 const readerSidebarScale = ref(readReaderSidebarScale());
 type ReadingSpeechStatus = 'idle' | 'requesting' | 'listening' | 'noise' | 'paused' | 'error';
+type ReadingRecognitionEngine = 'sherpa' | 'whisper' | 'moonshine-small' | 'moonshine-medium';
+const readingRecognitionOptions = [
+  { label: 'Sherpa (current)', value: 'sherpa' },
+  { label: 'Whisper Base', value: 'whisper' },
+  { label: 'Moonshine Small', value: 'moonshine-small' },
+  { label: 'Moonshine Medium', value: 'moonshine-medium' },
+];
+const readingRecognitionEngine = ref<ReadingRecognitionEngine>('sherpa');
 type RenderedReaderToken = { text: string; isWord: boolean; wordIndex?: number };
 const readingSpeechStatus = ref<ReadingSpeechStatus>('idle');
 const readingSpeechTransitioning = ref(false);
@@ -818,6 +850,8 @@ let syncedReaderPositionUpdatedAt: string | undefined;
 let readingSpeechRecognition: ContinuousSpeechRecognition | null = null;
 let localReadingTranscriber: LocalReadingTranscriber | null = null;
 let sherpaReadingTranscriber: SherpaReadingTranscriber | null = null;
+let moonshineReadingTranscriber: MicTranscriber | null = null;
+let moonshineProcessedWordCount = 0;
 let readingSpeechSherpaStopping = false;
 let readingSpeechStream: MediaStream | null = null;
 let readingSpeechAudioContext: AudioContext | null = null;
@@ -1787,6 +1821,7 @@ async function selectReaderText(rawText: string, speakImmediately: boolean, word
       suppressListening: shouldResumeReadingSpeech ? () => {
         readingSpeechSuppressedForLookup = true;
         sherpaReadingTranscriber?.suspend();
+        moonshineReadingTranscriber?.mute(true);
         readingSpeechLevel.value = 0;
         readingSpeechFlow.value = 0;
         readingSpeechHearing.value = false;
@@ -1841,6 +1876,7 @@ async function selectReaderText(rawText: string, speakImmediately: boolean, word
     if (requestId === readerLookupRequestId && readingSpeechSuppressedForLookup) {
       readingSpeechSuppressedForLookup = false;
       sherpaReadingTranscriber?.resume();
+      moonshineReadingTranscriber?.mute(false);
       if (readingSpeechActive.value) readingSpeechMessage.value = 'Read aloud. Recognition is ready.';
     }
   }
@@ -2089,9 +2125,10 @@ async function startReadingSpeech() {
   // Reading needs streaming results to keep word highlighting responsive.
   // Whisper Base remains the lesson recognizer; use the bundled streaming
   // reader model here rather than waiting for downloaded batch recognition.
-  const useSherpaRecognition = isSherpaReaderExperiment();
-  const useBrowserRecognition = !useSherpaRecognition && isSpeechRecognitionAvailable();
-  const useLocalRecognition = !useSherpaRecognition && !useBrowserRecognition;
+  const useSherpaRecognition = readingRecognitionEngine.value === 'sherpa';
+  const useMoonshineRecognition = readingRecognitionEngine.value.startsWith('moonshine');
+  const useBrowserRecognition = !useSherpaRecognition && !useMoonshineRecognition && readingRecognitionEngine.value !== 'whisper' && isSpeechRecognitionAvailable();
+  const useLocalRecognition = readingRecognitionEngine.value === 'whisper' || (!useSherpaRecognition && !useMoonshineRecognition && !useBrowserRecognition);
   activeReaderWordIndexes.value = new Set();
   resetReadingSpeechPace();
   loadReadingPageSpeech(currentBookPageIndex.value);
@@ -2106,6 +2143,80 @@ async function startReadingSpeech() {
   });
   readingSpeechAnchor.value = readingPageSpeech?.nextIndex ?? readingSpeechAnchor.value;
   resetSherpaReadingFragment();
+  moonshineProcessedWordCount = 0;
+  if (useMoonshineRecognition) {
+    readingSpeechStatus.value = 'requesting';
+    readingSpeechMessage.value = 'Loading Moonshine speech model…';
+    const moonshineEngine = readingRecognitionEngine.value === 'moonshine-medium' ? 'moonshine-medium' : 'moonshine-small';
+    const modelName = readingRecognitionEngine.value === 'moonshine-medium' ? 'Medium' : 'Small';
+    if (!crossOriginIsolated) {
+      readingSpeechStatus.value = 'error';
+      readingSpeechMessage.value = 'Moonshine needs a current Chrome or Edge desktop browser. Reload this page there and try again.';
+      readingSpeechTransitioning.value = false;
+      return;
+    }
+    const moduleUrl = '/moonshine/index.js';
+    const moonshineModule = await import(/* @vite-ignore */ moduleUrl).catch((error: unknown) => {
+      if (sessionId === readingSpeechSessionId) {
+        stopReadingSpeech('error');
+        readingSpeechMessage.value = `Moonshine could not load: ${microphoneErrorDetails(error)}`;
+        readingSpeechTransitioning.value = false;
+      }
+      return null;
+    }) as typeof import('@moonshine-ai/moonshine-wasm') | null;
+    if (!moonshineModule || sessionId !== readingSpeechSessionId) return;
+    const { MicTranscriber: MoonshineMicTranscriber, ModelArch } = moonshineModule;
+    const mic = new MoonshineMicTranscriber()
+      .language('en')
+      .modelArch(modelName === 'Medium' ? ModelArch.MediumStreaming : ModelArch.SmallStreaming)
+      .audioConstraints({ echoCancellation: true, noiseSuppression: true })
+      .onText((transcript) => {
+        if (sessionId !== readingSpeechSessionId || !shouldProcessReadingTranscript(readingSpeechSuppressedForLookup)) return;
+        updateReadingSpeechPace(transcript);
+        const interim = immediateReadingInterimWords(
+          transcript,
+          moonshineProcessedWordCount,
+          readerReferenceWords.value[readingSpeechAnchor.value] ?? '',
+        );
+        moonshineProcessedWordCount = interim.processedWordCount;
+        if (interim.words.length) handleReadingSpeechTranscript(interim.words.join(' '), moonshineEngine);
+      })
+      .onLine((line) => {
+        if (sessionId !== readingSpeechSessionId) return;
+        if (shouldProcessReadingTranscript(readingSpeechSuppressedForLookup)) {
+          const words = tokenizeReadingSpeech(line.text);
+          const remaining = words.slice(moonshineProcessedWordCount);
+          if (remaining.length) handleReadingSpeechTranscript(remaining.join(' '), moonshineEngine);
+        }
+        moonshineProcessedWordCount = 0;
+      })
+      .onProgress((fraction) => {
+        if (sessionId === readingSpeechSessionId) readingSpeechMessage.value = `Loading Moonshine ${modelName}… ${Math.round(fraction * 100)}%`;
+      })
+      .onError((error) => {
+        if (sessionId !== readingSpeechSessionId) return;
+        stopReadingSpeech('error');
+        readingSpeechMessage.value = `Moonshine recognition stopped: ${error.message}`;
+        readingSpeechTransitioning.value = false;
+      });
+    moonshineReadingTranscriber = mic;
+    try {
+      await mic.load();
+      if (sessionId !== readingSpeechSessionId) { mic.close(); return; }
+      configureCaptureAudioSession();
+      await mic.start();
+      if (sessionId !== readingSpeechSessionId) { await mic.stop(); mic.close(); return; }
+      readingSpeechStatus.value = 'listening';
+      readingSpeechMessage.value = `Moonshine ${modelName} is ready. Read naturally.`;
+    } catch (error) {
+      if (sessionId !== readingSpeechSessionId) return;
+      stopReadingSpeech('error');
+      readingSpeechMessage.value = `Moonshine could not start: ${microphoneErrorDetails(error)}`;
+    } finally {
+      if (sessionId === readingSpeechSessionId) readingSpeechTransitioning.value = false;
+    }
+    return;
+  }
   if (useBrowserRecognition) {
     readingSpeechStatus.value = 'requesting';
     readingSpeechPermissionBlocked.value = false;
@@ -2289,6 +2400,19 @@ async function startReadingSpeech() {
     });
   }
 }
+function repeatReadingSpeechPage() {
+  if (readingSpeechActive.value) return;
+  const words = getReadingPageWords(currentBookPageIndex.value);
+  if (!words.length) return;
+  readingPageSpeech = new ReadingPageSpeech(currentBookPageIndex.value, words);
+  spokenReaderWordIndexes.value = new Set();
+  activeReaderWordIndexes.value = new Set();
+  readingSpeechAnchor.value = words[0]!.index;
+  readingSpeechFurthestWordIndex = -1;
+  resetSherpaReadingFragment();
+  moonshineProcessedWordCount = 0;
+  readingSpeechMessage.value = 'Page reset for comparison. Choose a recognizer and start reading.';
+}
 function microphoneErrorDetails(error: unknown) {
   if (error instanceof DOMException) return `${error.name}: ${error.message || 'no details'}`;
   return error instanceof Error ? error.message : String(error);
@@ -2326,7 +2450,7 @@ function isMicrophonePermissionError(error: unknown) {
 }
 function handleReadingSpeechTranscript(
   transcript: string,
-  recognitionEngine: 'device-whisper' | 'browser' | 'sherpa-onnx' = 'browser',
+  recognitionEngine: 'device-whisper' | 'browser' | 'sherpa-onnx' | 'moonshine-small' | 'moonshine-medium' = 'browser',
 ) {
   const whisperRecognition = recognitionEngine !== 'browser';
   const rawHeardWords = tokenizeReadingSpeech(transcript);
@@ -2446,6 +2570,11 @@ function stopReadingSpeech(status: ReadingSpeechStatus) {
   localReadingTranscriber = null;
   sherpaReadingTranscriber?.stop(flushSherpaFinal);
   sherpaReadingTranscriber = null;
+  if (moonshineReadingTranscriber) {
+    const mic = moonshineReadingTranscriber;
+    moonshineReadingTranscriber = null;
+    void mic.stop().catch(() => undefined).finally(() => mic.close());
+  }
   readingSpeechSuppressedForLookup = false;
   readingSpeechStream?.getTracks().forEach((track) => track.stop());
   readingSpeechStream = null;
