@@ -7,6 +7,7 @@ export interface RewindableLessonSession {
   events: LearningEvent[];
   results: ExerciseResult[];
   speechResults: SpeechResult[];
+  currentSpeechVariants?: { exerciseId: string; transcripts: string[] };
 }
 
 export function rewindLessonSession(
@@ -36,6 +37,9 @@ export function rewindLessonSession(
   session.speechResults = session.speechResults.filter(
     (result) => !rewoundExerciseIds.has(result.exerciseId),
   );
+  if (session.currentSpeechVariants && rewoundExerciseIds.has(session.currentSpeechVariants.exerciseId)) {
+    session.currentSpeechVariants = undefined;
+  }
 
   return previousExercise.id;
 }

@@ -1980,6 +1980,7 @@ async function recordDialogueAnswer() {
 function applyDialogueTranscript(transcript: string, recognitionRunId: number) {
   if (recognitionRunId !== dialogueRecognitionRunId || !transcript.trim() || dialogueAnswerStatus.value === 'correct') return;
   spokenAnswerVariants.value.push(transcript.trim());
+  void appStore.recordCurrentExerciseTranscript(transcript);
   const expected = dialogueExpectedText.value;
   const bestTranscript = chooseBestDialogueTranscript(answer.value, transcript, expected);
   const matchesExpected = currentExercise.value?.type === 'vocabulary-recall'

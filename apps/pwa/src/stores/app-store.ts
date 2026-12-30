@@ -5,7 +5,6 @@ import {
   createLessonPlan,
   createObservationFromResults,
   createRecommendationFromModel,
-  analyzePronunciationAttempt,
   demoStudent,
   generateLessonFromPlan,
   initialStudentModel,
@@ -37,6 +36,7 @@ import {
 } from 'src/services/api-client';
 import { createActivityReason, inferActivitySuggestion } from 'src/services/activity-suggestion';
 import { createCurrentActivitySuggestion } from 'src/services/learning-context';
+import { countSpeechAttempts } from 'src/services/lesson-speech-evidence';
 import { registerLearningBackgroundSync } from 'src/services/background-sync';
 import { logDiagnostic } from 'src/services/diagnostics';
 import { mentorDb } from 'src/services/indexed-db';
@@ -84,6 +84,7 @@ interface LearningSessionState {
   events: LearningEvent[];
   results: ExerciseResult[];
   speechResults: SpeechResult[];
+  currentSpeechVariants?: { exerciseId: string; transcripts: string[] };
   observation?: Observation;
   recommendation?: Recommendation;
   completedAt?: string;
@@ -462,6 +463,7 @@ export const useAppStore = defineStore('app', {
         events: [startedEvent, firstExerciseEvent],
         results: [],
         speechResults: [],
+        currentSpeechVariants: undefined,
       };
       this.latestRecommendation = createRecommendationFromModel(this.studentModel, createdAt);
 
@@ -541,6 +543,9 @@ export const useAppStore = defineStore('app', {
 
       const submittedAt = now();
       const exercise = this.currentExercise;
+      const recordedVariants = this.session.currentSpeechVariants?.exerciseId === exercise.id
+        ? this.session.currentSpeechVariants.transcripts
+        : heardVariants;
       const finishedEvent = createLearningEvent(
         this.studentId,
         this.session.id,
@@ -581,7 +586,7 @@ export const useAppStore = defineStore('app', {
             submittedAt,
             Math.max(0, Date.parse(submittedAt) - Date.parse(this.session.exerciseStartedAt)),
             response.trim().length > 0,
-            heardVariants,
+            recordedVariants,
           ),
         );
         const exerciseStartedAt = Date.parse(this.session.exerciseStartedAt);
@@ -602,6 +607,7 @@ export const useAppStore = defineStore('app', {
         }
       }
 
+      this.session.currentSpeechVariants = undefined;
       const nextIndex = this.session.currentExerciseIndex + 1;
 
       if (nextIndex >= this.session.lesson.exercises.length) {
@@ -650,14 +656,6 @@ export const useAppStore = defineStore('app', {
     async recordCurrentExerciseSpeechAttempt() {
       if (!this.session || this.currentExercise === null) return;
       const exercise = this.currentExercise;
-      const startedAt = Date.parse(this.session.exerciseStartedAt);
-      const alreadyRecorded = this.session.events.some((event) => (
-        event.type === 'speech-attempted'
-        && event.exerciseId === exercise.id
-        && Date.parse(event.occurredAt) >= startedAt
-      ));
-      if (alreadyRecorded) return;
-
       this.session.events.push(createLearningEvent(
         this.studentId,
         this.session.id,
@@ -666,6 +664,19 @@ export const useAppStore = defineStore('app', {
         'speech-attempted',
         now(),
       ));
+      await this.persistSession();
+      await this.publishSessionHandoff();
+    },
+
+    async recordCurrentExerciseTranscript(transcript: string) {
+      if (!this.session || this.currentExercise === null || !transcript.trim()) return;
+      const exerciseId = this.currentExercise.id;
+      const previous = this.session.currentSpeechVariants?.exerciseId === exerciseId
+        ? this.session.currentSpeechVariants.transcripts : [];
+      this.session.currentSpeechVariants = {
+        exerciseId,
+        transcripts: [...previous, transcript.trim()],
+      };
       await this.persistSession();
       await this.publishSessionHandoff();
     },
@@ -1369,6 +1380,7 @@ export const useAppStore = defineStore('app', {
         events: handoff.events,
         results: handoff.results,
         speechResults: handoff.speechResults,
+        currentSpeechVariants: handoff.currentSpeechVariants,
       };
 
       await this.persistSession();
@@ -1476,6 +1488,7 @@ function createSessionHandoff(studentId: string, session: LearningSessionState):
     events: session.events,
     results: session.results,
     speechResults: session.speechResults,
+    currentSpeechVariants: session.currentSpeechVariants,
     updatedAt: now(),
   };
 }
@@ -1615,7 +1628,7 @@ function createExerciseResult(
     activityType: lesson.activityType,
     conceptLevel: lesson.conceptLevel,
     correct,
-    attempts: 1,
+    attempts: Math.max(1, countSpeechAttempts(events, exercise.id, exerciseStartedAt ?? '', completedAt)),
     responseTimeMs,
     hintCount: hintEvents.length,
     hintTiming: firstHint
@@ -1657,7 +1670,7 @@ function createSpeechResult(
   heardVariants: string[] = [],
 ): SpeechResult {
   const expectedText = exercise.audioText ?? exercise.expectedResponse ?? exercise.prompt.replace(/^Repeat:\s*/i, '');
-  const pronunciationIssues = speechDetected ? analyzePronunciationAttempt(expectedText, response, completedAt) : [];
+  // ASR text alone cannot establish a pronunciation error.
 
   return {
     id: `speech-${exercise.id}-${Date.now()}`,
@@ -1669,7 +1682,9 @@ function createSpeechResult(
     expectedText,
     heardText: response,
     heardVariants: heardVariants.map((variant) => variant.trim()).filter(Boolean),
-    pronunciationIssues,
+    responseDiffersFromRecognition: heardVariants.length > 0
+      && !heardVariants.some((variant) => variant.trim() === response.trim()),
+    pronunciationIssues: [],
     responseStartDelayMs,
     completedAt,
   };

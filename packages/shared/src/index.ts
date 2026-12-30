@@ -531,6 +531,7 @@ export interface SpeechResult {
   expectedText?: string;
   heardText?: string;
   heardVariants?: string[];
+  responseDiffersFromRecognition?: boolean;
   pronunciationIssues: PronunciationIssue[];
   responseStartDelayMs?: number;
   completedAt: string;
@@ -548,6 +549,7 @@ export interface LearningSessionHandoff {
   events: LearningEvent[];
   results: ExerciseResult[];
   speechResults: SpeechResult[];
+  currentSpeechVariants?: { exerciseId: string; transcripts: string[] };
   updatedAt: string;
 }
 

@@ -16,6 +16,7 @@ describe('lesson step navigation', () => {
       ] as LearningEvent[],
       results: [{ id: 'listen-result', exerciseId: 'listen' }] as ExerciseResult[],
       speechResults: [] as SpeechResult[],
+      currentSpeechVariants: { exerciseId: 'speak', transcripts: ['heard words'] },
     };
 
     assert.equal(rewindLessonSession(session, 'after'), 'listen');
@@ -23,6 +24,7 @@ describe('lesson step navigation', () => {
     assert.equal(session.exerciseStartedAt, 'after');
     assert.deepEqual(session.events, []);
     assert.deepEqual(session.results, []);
+    assert.equal(session.currentSpeechVariants, undefined);
   });
 
   it('does not leave the first lesson step', () => {
