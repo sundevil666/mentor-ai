@@ -3412,6 +3412,8 @@ body.body--dark .personal-reader__paper {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) 12px;
 }
@@ -3527,6 +3529,7 @@ body.body--dark .personal-reader__book-heading h1 {
   display: grid;
   gap: 7px;
   justify-items: center;
+  min-width: 0;
   padding: 9px;
   position: relative;
   text-align: center;
@@ -3570,6 +3573,37 @@ body.body--dark .personal-reader__book-heading h1 {
   gap: 6px;
   justify-content: center;
   width: 100%;
+}
+
+.personal-reader__recognition-test {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  width: 100%;
+}
+
+.personal-reader__recognition-test > .q-field,
+.personal-reader__recognition-current {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+}
+
+.personal-reader__recognition-current {
+  color: var(--app-muted-strong);
+  font-size: 0.75em;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.personal-reader__recognition-test > .q-btn {
+  font-size: 0.72em;
+  min-width: 0;
+}
+
+.personal-reader__recognition-test > .q-btn:only-of-type {
+  grid-column: 1 / -1;
 }
 
 .personal-reader__stop-group {

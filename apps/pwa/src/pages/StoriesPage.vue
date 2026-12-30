@@ -458,9 +458,8 @@
           </header>
 
           <section class="personal-reader__speech-coach" :class="`personal-reader__speech-coach--${readingSpeechStatus}`" aria-live="polite" aria-label="Reading pronunciation coach">
-            <div class="personal-reader__reading-actions">
+            <div class="personal-reader__recognition-test gt-sm">
               <q-select
-                class="gt-sm"
                 v-model="readingRecognitionEngine"
                 :options="readingRecognitionOptions"
                 emit-value
@@ -469,30 +468,31 @@
                 outlined
                 label="Recognition test"
                 :disable="readingSpeechActive"
-                style="min-width: 165px"
+                @update:model-value="onReadingRecognitionEngineChanged"
               />
+              <span class="personal-reader__recognition-current" role="status">Текущая модель: {{ readingRecognitionLabel }}</span>
               <q-btn
                 v-if="!readingSpeechActive"
-                class="gt-sm"
                 flat
                 dense
                 no-caps
                 icon="replay"
-                label="Repeat page"
+                label="Повторить"
                 title="Start this page again with another recognizer"
                 @click="repeatReadingSpeechPage"
               />
               <q-btn
                 v-if="readingDiagnosticRuns.length"
-                class="gt-sm"
                 flat
                 dense
                 no-caps
                 icon="download"
-                :label="`Log (${readingDiagnosticRuns.length})`"
+                :label="`Лог (${readingDiagnosticRuns.length})`"
                 title="Download local reading recognition diagnostics"
                 @click="downloadReadingDiagnostics"
               />
+            </div>
+            <div class="personal-reader__reading-actions">
               <button
                 class="personal-reader__speech-orb"
                 :class="{
@@ -840,6 +840,10 @@ const readingRecognitionOptions = [
   { label: 'Moonshine Medium', value: 'moonshine-medium' },
 ];
 const readingRecognitionEngine = ref<ReadingRecognitionEngine>('sherpa');
+const readingRecognitionLabel = computed(() => readingRecognitionOptions.find((option) => option.value === readingRecognitionEngine.value)?.label ?? readingRecognitionEngine.value);
+function onReadingRecognitionEngineChanged() {
+  Notify.create({ type: 'info', icon: 'graphic_eq', message: `Модель переключена: ${readingRecognitionLabel.value}`, timeout: 3_000 });
+}
 type ReadingDiagnosticEvent = {
   ms: number;
   page: number;
