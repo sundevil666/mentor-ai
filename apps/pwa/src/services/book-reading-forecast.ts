@@ -13,7 +13,7 @@ export function bookReadingForecast(
   furthestWordPosition: number,
   dailyTargetWords: number,
   today = new Date(),
-  hasReadToday = false,
+  wordsReadToday = 0,
 ): BookReadingForecast {
   const safeTotal = Math.max(0, Math.floor(Number.isFinite(totalWords) ? totalWords : 0));
   const safePosition = Math.max(0, Math.min(safeTotal, Math.floor(Number.isFinite(furthestWordPosition) ? furthestWordPosition : 0)));
@@ -21,7 +21,7 @@ export function bookReadingForecast(
   const wordsRemaining = safeTotal - safePosition;
   const readingDaysRemaining = wordsRemaining / safeTarget;
   const finishDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const daysAhead = Math.max(0, Math.ceil(readingDaysRemaining) - (hasReadToday ? 0 : 1));
+  const daysAhead = Math.max(0, Math.ceil(readingDaysRemaining) - (wordsReadToday >= safeTarget ? 0 : 1));
   finishDate.setDate(finishDate.getDate() + daysAhead);
 
   return { finishDate, readingDaysRemaining, wordsRemaining };
