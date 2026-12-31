@@ -5,6 +5,7 @@ interface BrowserTranslator {
 }
 
 interface BrowserTranslatorFactory {
+  availability?(options: { sourceLanguage: "en"; targetLanguage: "ru" }): Promise<string>;
   create(options: {
     sourceLanguage: 'en';
     targetLanguage: 'ru';
@@ -46,4 +47,12 @@ export function startBrowserReaderTranslation(text: string, onProgress?: (percen
     if (!translation || translation.toLocaleLowerCase('en') === text.toLocaleLowerCase('en')) return null;
     return { text, translation, sourceLanguage: 'en', targetLanguage: 'ru' };
   }).catch(() => null);
+}
+
+// Page preparation must never prompt for a download or consume the online translation quota.
+export async function hasInstalledReaderTranslator() {
+  const factory = (window as Window & { Translator?: BrowserTranslatorFactory }).Translator;
+  try {
+    return await factory?.availability?.({ sourceLanguage: 'en', targetLanguage: 'ru' }) === 'available';
+  } catch { return false; }
 }

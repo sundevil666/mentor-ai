@@ -22,3 +22,9 @@ export async function firstReaderTranslation<T>(browser: Promise<T | null>, save
   const first = await Promise.race([browser, saved]);
   return first ?? await browser ?? await saved;
 }
+
+export function upcomingReaderWords(words: readonly { index: number; text: string }[], anchor: number) {
+  const start = words.findIndex(word => word.index >= anchor);
+  const ordered = start > 0 ? [...words.slice(start), ...words.slice(0, start)] : words;
+  return [...new Set(ordered.map(word => word.text.trim()).filter(Boolean))];
+}

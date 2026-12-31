@@ -703,8 +703,8 @@ import { syncPersonalBookCloud } from 'src/services/personal-book-cloud-sync';
 import { startSherpaReadingTranscriber, type SherpaReadingTranscriber } from 'src/services/sherpa-reading-transcriber';
 import { calculateReaderPageCount, calculateReaderPaginationGeometry, calculateReaderResumeScrollTop, chooseReaderPersistedWordIndex, chooseReaderSpeechStartAnchor, chooseReaderStopWordIndex, shouldRecordCompletedReaderPage } from 'src/services/reader-pagination';
 import { calculateReaderDragOffset, detectReaderSwipe, isReaderHorizontalDrag, isReaderHorizontalWheel, normalizeReaderWheelDelta, readerTouchDestination, readerWheelDestination, readerWheelTurnQuietMs, isReaderWheelTurnContinuation, shouldCommitReaderWheel, type ReaderSwipePoint } from 'src/services/reader-swipe';
-import { firstReaderTranslation, beginReaderLookupInteraction, shouldProcessReadingTranscript } from 'src/services/reader-lookup-interaction';
-import { browserReaderTranslationAvailable, startBrowserReaderTranslation } from 'src/services/browser-reader-translation';
+import { upcomingReaderWords, firstReaderTranslation, beginReaderLookupInteraction, shouldProcessReadingTranscript } from 'src/services/reader-lookup-interaction';
+import { hasInstalledReaderTranslator, browserReaderTranslationAvailable, startBrowserReaderTranslation } from 'src/services/browser-reader-translation';
 import { createReaderVoiceMeter, sampleReaderVoice } from 'src/services/reader-voice-meter';
 import { ActiveLearningTimer } from 'src/services/learning-activity';
 import { addReadingStopHistoryEntry, parseReadingStopHistory, type ReadingStopHistoryEntry } from 'src/services/reading-stop-history';
@@ -1570,6 +1570,22 @@ function goToBookPage(pageIndex: number | null, smooth = true) {
 function getChapterTitle(chapterId?: string) {
   return selectedBookChapters.value.find((chapter) => chapter.id === chapterId)?.title;
 }
+const pageTranslations = new Map<string, ReaderTextLookup>();
+let pagePreparation = 0;
+async function preparePageTranslations() {
+  const run = ++pagePreparation;
+  pageTranslations.clear();
+  if (!readingMode.value || !await hasInstalledReaderTranslator()) return;
+  const words = upcomingReaderWords(getReadingPageWords(currentBookPageIndex.value), readingSpeechAnchor.value);
+  for (const word of words) {
+    if (run !== pagePreparation || document.hidden) return;
+    const lookup = await startBrowserReaderTranslation(word);
+    if (run !== pagePreparation) return;
+    if (lookup) pageTranslations.set(word, lookup);
+  }
+}
+watch([currentBookPageIndex, readingMode], () => { void preparePageTranslations(); }, { flush: 'post' });
+onBeforeUnmount(() => { pagePreparation++; });
 let previewTimer: ReturnType<typeof setTimeout> | undefined;
 let preview: { text: string; lookup: Promise<ReaderTextLookup | null> } | undefined;
 function cancelWordPreview() {
@@ -1582,7 +1598,7 @@ function prepareHoveredWord(event: PointerEvent) {
   if (!text) return;
   previewTimer = setTimeout(() => {
     if (!readingMode.value || document.hidden) return;
-    if (browserReaderTranslationAvailable()) {
+    if (!pageTranslations.has(text) && browserReaderTranslationAvailable()) {
       // Only reuse a successful local translation. Downloads requiring a gesture retry on click.
       const lookup = startBrowserReaderTranslation(text);
       preview = { text, lookup };
@@ -1590,7 +1606,7 @@ function prepareHoveredWord(event: PointerEvent) {
         if (!result && preview?.lookup === lookup) preview = undefined;
       });
     }
-    if (voiceWorker && readerVoice.value !== 'system' && !voiceStatus.value && !voicePending) {
+    if (!pageAudio.has(text) && voiceWorker && readerVoice.value !== 'system' && !voiceStatus.value && !voicePending) {
       voiceWorker.postMessage({ id: -1, voice: readerVoice.value, text });
     }
   }, 120);
@@ -1769,7 +1785,8 @@ async function selectReaderText(rawText: string, speakImmediately: boolean, word
   const shouldResumeReadingSpeech = readingSpeechActive.value;
   const requestId = ++readerLookupRequestId;
   cancelWordPreview();
-  const browserLookupPromise = preview?.text === text ? preview.lookup : startBrowserReaderTranslation(text, (percent) => {
+  const preparedTranslation = pageTranslations.get(text);
+  const browserLookupPromise = preparedTranslation ? Promise.resolve(preparedTranslation) : preview?.text === text ? preview.lookup : startBrowserReaderTranslation(text, (percent) => {
     if (requestId === readerLookupRequestId) readerLookupLoadingMessage.value = `Downloading Chrome translation model… ${percent}%`;
   });
   try {
@@ -1939,6 +1956,53 @@ let voiceSource: AudioBufferSourceNode | undefined;
 let restoreReaderMic: (() => void) | undefined;
 let voicePending = false;
 let voiceRequest = 0;
+type ReaderClip = { samples: Float32Array; rate: number };
+const pageAudio = new Map<string, ReaderClip>();
+let audioTimer: ReturnType<typeof setTimeout> | undefined;
+let backgroundVoice: Worker | undefined;
+let preparingWord = '';
+function stopPageAudio() {
+  clearTimeout(audioTimer);
+  backgroundVoice?.terminate();
+  backgroundVoice = undefined;
+  preparingWord = '';
+  pageAudio.clear();
+}
+function rememberClip(text: string, clip: ReaderClip) {
+  if (!clip.samples || clip.samples.byteLength > 192 * 1024) return;
+  if (pageAudio.size >= 96) pageAudio.delete(pageAudio.keys().next().value!);
+  pageAudio.set(text, clip);
+}
+function schedulePageAudio() {
+  clearTimeout(audioTimer);
+  if (!readingMode.value || readerVoice.value === 'system' || preparingWord || voiceStatus.value) return;
+  audioTimer = setTimeout(() => {
+    if (document.hidden || voicePending || !readingMode.value) return;
+    const words = getReadingPageWords(currentBookPageIndex.value);
+    const anchor = selectedReaderWordIndex.value ?? readingSpeechAnchor.value;
+    const next = upcomingReaderWords(words, anchor).filter(word => word.length >= 4).slice(0, 12)
+      .find(word => !pageAudio.has(word));
+    if (!next) return;
+    // Keep speculative generation off the worker serving clicks.
+    try {
+      const worker = backgroundVoice ??= new Worker(new URL('../services/reader-kokoro.worker.ts', import.meta.url), { type: 'module' });
+      preparingWord = next;
+      worker.onerror = () => {
+        worker.terminate();
+        backgroundVoice = undefined;
+        preparingWord = '';
+      };
+      worker.onmessage = ({ data }) => {
+        preparingWord = '';
+        if (data.failed) return;
+        rememberClip(next, data);
+        if (pageAudio.has(next)) schedulePageAudio();
+      };
+      worker.postMessage({ id: -2, voice: readerVoice.value, text: next });
+    } catch { preparingWord = ''; }
+  }, 350);
+}
+watch([currentBookPageIndex, readingSpeechAnchor, selectedReaderWordIndex], schedulePageAudio);
 function stopReaderVoice() {
   voiceRequest++;
   voicePending = false;
@@ -1952,6 +2016,7 @@ function stopReaderVoice() {
   }
 }
 function releaseReaderVoice() {
+  stopPageAudio();
   cancelWordPreview();
   preview = undefined;
   stopReaderVoice();
@@ -1976,12 +2041,16 @@ function prepareReaderVoice() {
       if (id === voiceRequest) releaseReaderVoice();
     };
     worker.onmessage = ({ data }) => {
-      if (data.id === id) finish();
+      if (data.id === id) {
+        finish();
+        if (data.ready) schedulePageAudio();
+      }
     };
     worker.postMessage({ id, voice: readerVoice.value, warmup: true });
   } catch { finish(); }
 }
 watch(readerVoice, value => {
+  stopPageAudio();
   stopReaderVoice();
   localStorage.setItem(voiceKey, value);
   prepareReaderVoice();
@@ -2028,16 +2097,14 @@ async function speakReaderText(text: string, recordInteraction = true) {
     const context = voiceContext ??= new AudioContext();
     await context.resume();
     if (id !== voiceRequest) return;
-    const worker = getVoiceWorker();
-    worker.onerror = fallback;
-    worker.onmessage = ({ data }) => {
-      if (data.id !== id || id !== voiceRequest) return;
-      if (data.failed) return fallback();
+    const play = (data: ReaderClip) => {
+      rememberClip(text, data);
+      schedulePageAudio();
       voicePending = false;
       voiceStatus.value = '';
       try {
         const buffer = context.createBuffer(1, data.samples.length, data.rate);
-        buffer.copyToChannel(data.samples, 0);
+        buffer.getChannelData(0).set(data.samples);
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.connect(context.destination);
@@ -2052,6 +2119,15 @@ async function speakReaderText(text: string, recordInteraction = true) {
         restoreReaderMic = restoreMicrophone;
         muteMicrophone();
       } catch { fallback(); }
+    };
+    const cached = pageAudio.get(text);
+    if (cached) return play(cached);
+    const worker = getVoiceWorker();
+    worker.onerror = fallback;
+    worker.onmessage = ({ data }) => {
+      if (data.id !== id || id !== voiceRequest) return;
+      if (data.failed) return fallback();
+      play(data);
     };
     worker.postMessage({ id, text, voice: readerVoice.value });
   } catch { fallback(); }
@@ -2802,6 +2878,8 @@ async function repaginateReader(position: BookReaderProgress = { wordPosition: g
     pageWords.push({ index, text: element.dataset.readerWord ?? '' });
     readerPageWordCache.set(pageIndex, pageWords);
   }
+  void preparePageTranslations();
+  schedulePageAudio();
   viewport.style.setProperty('--reader-paper-scroll-width', `${paper.scrollWidth}px`);
   viewport.style.setProperty('--reader-end-gutter', `${columnGap}px`);
   chapterPageIndexes.value = selectedBookPages.value.map((_, chapterIndex) => {
