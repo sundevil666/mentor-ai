@@ -16,3 +16,9 @@ export function beginReaderLookupInteraction(options: ReaderLookupInteractionOpt
 export function shouldProcessReadingTranscript(listeningSuppressed: boolean): boolean {
   return !listeningSuppressed;
 }
+
+// A miss from either local source must not trigger the network while the other is pending.
+export async function firstReaderTranslation<T>(browser: Promise<T | null>, saved: Promise<T | null>) {
+  const first = await Promise.race([browser, saved]);
+  return first ?? await browser ?? await saved;
+}

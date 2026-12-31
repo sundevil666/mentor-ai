@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { beginReaderLookupInteraction, shouldProcessReadingTranscript } from '../src/services/reader-lookup-interaction.js';
+import { firstReaderTranslation, beginReaderLookupInteraction, shouldProcessReadingTranscript } from '../src/services/reader-lookup-interaction.js';
 
 describe('reader lookup interaction', () => {
   it('reveals and starts a tapped word without waiting for the microphone final chunk', async () => {
@@ -35,5 +35,19 @@ describe('reader lookup interaction', () => {
   it('gates recognition results while translation is in progress', () => {
     assert.equal(shouldProcessReadingTranscript(true), false);
     assert.equal(shouldProcessReadingTranscript(false), true);
+  });
+});
+
+describe('local translation latency', () => {
+  it('uses the first hit without waiting for a slow translator or database', async () => {
+    const slow = new Promise<string | null>(() => {});
+    const hit = Promise.resolve('книга');
+    assert.equal(await firstReaderTranslation(slow, hit), 'книга');
+    assert.equal(await firstReaderTranslation(hit, slow), 'книга');
+  });
+  it('waits for the other source after a miss', async () => {
+    const miss = Promise.resolve(null);
+    assert.equal(await firstReaderTranslation(miss, Promise.resolve('дом')), 'дом');
+    assert.equal(await firstReaderTranslation(miss, miss), null);
   });
 });

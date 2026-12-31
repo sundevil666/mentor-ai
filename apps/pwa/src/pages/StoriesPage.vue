@@ -324,7 +324,7 @@
           @touchcancel="resetReaderTouch"
           @wheel="handleReaderWheel"
         >
-          <article ref="readerPaper" class="personal-reader__paper" :style="{ fontSize: `${readerFontSize}px` }" @click="handleReaderTextTap">
+          <article ref="readerPaper" class="personal-reader__paper" :style="{ fontSize: `${readerFontSize}px` }" @pointerover="prepareHoveredWord" @pointerout="cancelWordPreview" @click="handleReaderTextTap">
             <ReaderBookText :pages="renderedBookPages" />
           </article>
           <span class="personal-reader__end-spacer" aria-hidden="true" />
@@ -703,7 +703,7 @@ import { syncPersonalBookCloud } from 'src/services/personal-book-cloud-sync';
 import { startSherpaReadingTranscriber, type SherpaReadingTranscriber } from 'src/services/sherpa-reading-transcriber';
 import { calculateReaderPageCount, calculateReaderPaginationGeometry, calculateReaderResumeScrollTop, chooseReaderPersistedWordIndex, chooseReaderSpeechStartAnchor, chooseReaderStopWordIndex, shouldRecordCompletedReaderPage } from 'src/services/reader-pagination';
 import { calculateReaderDragOffset, detectReaderSwipe, isReaderHorizontalDrag, isReaderHorizontalWheel, normalizeReaderWheelDelta, readerTouchDestination, readerWheelDestination, readerWheelTurnQuietMs, isReaderWheelTurnContinuation, shouldCommitReaderWheel, type ReaderSwipePoint } from 'src/services/reader-swipe';
-import { beginReaderLookupInteraction, shouldProcessReadingTranscript } from 'src/services/reader-lookup-interaction';
+import { firstReaderTranslation, beginReaderLookupInteraction, shouldProcessReadingTranscript } from 'src/services/reader-lookup-interaction';
 import { browserReaderTranslationAvailable, startBrowserReaderTranslation } from 'src/services/browser-reader-translation';
 import { createReaderVoiceMeter, sampleReaderVoice } from 'src/services/reader-voice-meter';
 import { ActiveLearningTimer } from 'src/services/learning-activity';
@@ -1570,6 +1570,31 @@ function goToBookPage(pageIndex: number | null, smooth = true) {
 function getChapterTitle(chapterId?: string) {
   return selectedBookChapters.value.find((chapter) => chapter.id === chapterId)?.title;
 }
+let previewTimer: ReturnType<typeof setTimeout> | undefined;
+let preview: { text: string; lookup: Promise<ReaderTextLookup | null> } | undefined;
+function cancelWordPreview() {
+  clearTimeout(previewTimer);
+}
+function prepareHoveredWord(event: PointerEvent) {
+  cancelWordPreview();
+  if (event.pointerType !== 'mouse' || event.buttons || !(event.target instanceof HTMLElement)) return;
+  const text = normalizeReaderSelection(event.target.closest<HTMLElement>('[data-reader-word]')?.dataset.readerWord ?? '');
+  if (!text) return;
+  previewTimer = setTimeout(() => {
+    if (!readingMode.value || document.hidden) return;
+    if (browserReaderTranslationAvailable()) {
+      // Only reuse a successful local translation. Downloads requiring a gesture retry on click.
+      const lookup = startBrowserReaderTranslation(text);
+      preview = { text, lookup };
+      void lookup.then(result => {
+        if (!result && preview?.lookup === lookup) preview = undefined;
+      });
+    }
+    if (voiceWorker && readerVoice.value !== 'system' && !voiceStatus.value && !voicePending) {
+      voiceWorker.postMessage({ id: -1, voice: readerVoice.value, text });
+    }
+  }, 120);
+}
 function handleReaderTextTap(event: MouseEvent) {
   if (Date.now() < suppressReaderTapUntil) return;
   const selection = window.getSelection();
@@ -1743,7 +1768,8 @@ async function selectReaderText(rawText: string, speakImmediately: boolean, word
   }).catch(showAnalyticsStorageWarning) : Promise.resolve();
   const shouldResumeReadingSpeech = readingSpeechActive.value;
   const requestId = ++readerLookupRequestId;
-  const browserLookupPromise = startBrowserReaderTranslation(text, (percent) => {
+  cancelWordPreview();
+  const browserLookupPromise = preview?.text === text ? preview.lookup : startBrowserReaderTranslation(text, (percent) => {
     if (requestId === readerLookupRequestId) readerLookupLoadingMessage.value = `Downloading Chrome translation model… ${percent}%`;
   });
   try {
@@ -1772,17 +1798,10 @@ async function selectReaderText(rawText: string, speakImmediately: boolean, word
       } : undefined,
       pronounce: speakImmediately ? () => { void speakReaderText(text, false); } : undefined,
       lookup: async () => {
-        const browserLookup = await browserLookupPromise;
-        if (requestId !== readerLookupRequestId) return;
-        if (browserLookup) {
-          readerLookup.value = browserLookup;
-          readerLookupLoading.value = false;
-          if (!/\s/.test(text)) void loadReaderPhonetic(text, requestId);
-          await interactionRecord;
-          await saveReaderLookup(browserLookup, requestId);
-          return;
-        }
-        const cachedLookup = await findReaderVocabularyLookup(appStore.studentId, text).catch(() => null);
+        const cachedLookup = await firstReaderTranslation(
+          browserLookupPromise,
+          findReaderVocabularyLookup(appStore.studentId, text).catch(() => null),
+        );
         if (requestId !== readerLookupRequestId) return;
         if (cachedLookup) {
           readerLookup.value = cachedLookup;
@@ -1918,9 +1937,11 @@ let voiceWorker: Worker | undefined;
 let voiceContext: AudioContext | undefined;
 let voiceSource: AudioBufferSourceNode | undefined;
 let restoreReaderMic: (() => void) | undefined;
+let voicePending = false;
 let voiceRequest = 0;
 function stopReaderVoice() {
   voiceRequest++;
+  voicePending = false;
   voiceStatus.value = '';
   stopSystemSpeech();
   if (voiceSource) {
@@ -1931,6 +1952,8 @@ function stopReaderVoice() {
   }
 }
 function releaseReaderVoice() {
+  cancelWordPreview();
+  preview = undefined;
   stopReaderVoice();
   voiceWorker?.terminate();
   voiceWorker = undefined;
@@ -2001,6 +2024,7 @@ async function speakReaderText(text: string, recordInteraction = true) {
     system();
   };
   try {
+    voicePending = true;
     const context = voiceContext ??= new AudioContext();
     await context.resume();
     if (id !== voiceRequest) return;
@@ -2009,7 +2033,7 @@ async function speakReaderText(text: string, recordInteraction = true) {
     worker.onmessage = ({ data }) => {
       if (data.id !== id || id !== voiceRequest) return;
       if (data.failed) return fallback();
-      if (data.generating) return;
+      voicePending = false;
       voiceStatus.value = '';
       try {
         const buffer = context.createBuffer(1, data.samples.length, data.rate);
