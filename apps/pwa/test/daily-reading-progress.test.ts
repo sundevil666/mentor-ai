@@ -23,24 +23,24 @@ describe('daily reading progress', () => {
 
     assert.equal(first.readingDaysRemaining, 9);
     assert.equal(idleNextDay.readingDaysRemaining, 9);
-    assert.equal(first.finishDate.getDate(), 22);
-    assert.equal(idleNextDay.finishDate.getDate(), 23);
+    assert.equal(first.finishDate.getDate(), 21);
+    assert.equal(idleNextDay.finishDate.getDate(), 22);
   });
 
   it('shortens the reading forecast after progress beyond the daily target', () => {
-    const forecast = bookReadingForecast(30_000, 7_000, 3_000, new Date(2026, 8, 13));
+    const forecast = bookReadingForecast(30_000, 7_000, 3_000, new Date(2026, 8, 13), true);
 
     assert.equal(forecast.wordsRemaining, 23_000);
     assert.equal(forecast.readingDaysRemaining, 23 / 3);
     assert.equal(forecast.finishDate.getDate(), 21);
   });
 
-  it('reduces fractional reading days with each page while keeping one finish date', () => {
+  it('reduces fractional reading days with each page and counts today only before reading starts', () => {
     const today = new Date(2026, 8, 19);
     const before = bookReadingForecast(16_000, 0, 3_200, today);
-    const afterOnePage = bookReadingForecast(16_000, 160, 3_200, today);
-    const afterTwoPages = bookReadingForecast(16_000, 320, 3_200, today);
-    const afterTwoDays = bookReadingForecast(16_000, 6_320, 3_200, new Date(2026, 8, 21));
+    const afterOnePage = bookReadingForecast(16_000, 160, 3_200, today, true);
+    const afterTwoPages = bookReadingForecast(16_000, 320, 3_200, today, true);
+    const afterTwoDays = bookReadingForecast(16_000, 6_320, 3_200, new Date(2026, 8, 21), true);
 
     assert.equal(before.readingDaysRemaining, 5);
     assert.equal(afterOnePage.readingDaysRemaining, 4.95);
@@ -51,19 +51,27 @@ describe('daily reading progress', () => {
     assert.equal(formatReadingDaysRemaining(afterTwoDays.readingDaysRemaining), '3,02 reading days left');
     assert.deepEqual(
       [before, afterOnePage, afterTwoPages, afterTwoDays].map(({ finishDate }) => finishDate.toDateString()),
-      [24, 24, 24, 25].map((day) => new Date(2026, 8, day).toDateString()),
+      [23, 24, 24, 25].map((day) => new Date(2026, 8, day).toDateString()),
     );
   });
 
   it('rounds remaining reading days up to whole calendar days', () => {
     const today = new Date(2026, 9, 28);
     for (const [wordsRemaining, expectedDate] of [[2_610, 29], [1, 29], [3_000, 29], [3_001, 30]] as const) {
-      const forecast = bookReadingForecast(100_000, 100_000 - wordsRemaining, 3_000, today);
+      const forecast = bookReadingForecast(100_000, 100_000 - wordsRemaining, 3_000, today, true);
       assert.equal(forecast.finishDate.getDate(), expectedDate);
       assert.equal(forecast.readingDaysRemaining, wordsRemaining / 3_000);
     }
-    const monthEnd = bookReadingForecast(3_000, 390, 3_000, new Date(2026, 11, 31));
-    assert.deepEqual(monthEnd.finishDate, new Date(2027, 0, 1));
+  });
+
+  it('counts December 31 for 0.98 days left only before reading today', () => {
+    const today = new Date(2026, 11, 31);
+    const before = bookReadingForecast(3_000, 60, 3_000, today, false);
+    const after = bookReadingForecast(3_000, 60, 3_000, today, true);
+    assert.equal(before.readingDaysRemaining, 0.98);
+    assert.equal(after.readingDaysRemaining, 0.98);
+    assert.deepEqual(before.finishDate, today);
+    assert.deepEqual(after.finishDate, new Date(2027, 0, 1));
   });
 
   it('shows no remaining days when the book is complete', () => {

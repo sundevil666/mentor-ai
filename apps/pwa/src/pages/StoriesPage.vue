@@ -1006,6 +1006,7 @@ const currentBookReadingForecast = computed(() => bookReadingForecast(
   readerFurthestWordPosition.value,
   dailyReadingTarget.value,
   readingForecastToday.value,
+  dailyReadingWords.value > 0,
 ));
 const bookReadingDaysLabel = computed(() => {
   return formatReadingDaysRemaining(currentBookReadingForecast.value.readingDaysRemaining);
@@ -1020,7 +1021,7 @@ const personalBookListProgress = computed(() => Object.fromEntries(personalBooks
     Math.round((localProgress.furthestProgressRatio ?? 0) * book.wordCount),
     synchronizedProgress?.furthestPosition ?? 0,
   );
-  const forecast = bookReadingForecast(book.wordCount, wordsRead, dailyReadingTarget.value, readingForecastToday.value);
+  const forecast = bookReadingForecast(book.wordCount, wordsRead, dailyReadingTarget.value, readingForecastToday.value, dailyReadingWords.value > 0);
   const currentPage = localProgress.currentPageIndex !== undefined && localProgress.pageCountAtSave
     ? Math.min(localProgress.pageCountAtSave, localProgress.currentPageIndex + 1)
     : undefined;
