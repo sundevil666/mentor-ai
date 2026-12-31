@@ -427,6 +427,10 @@
                     </div>
                   </div>
 
+                  <q-select v-model="readerVoice" :options="readerVoices" dense outlined emit-value map-options
+                    label="Reading voice" :loading="!!voiceStatus" :title="voiceStatus" hide-bottom-space
+                    class="full-width" />
+
                   <q-separator />
                   <q-btn
                     align="left"
@@ -567,9 +571,6 @@
               <span :style="{ width: `${dailyReadingProgressRatio * 100}%` }" />
             </div>
           </section>
-          <q-select v-model="readerVoice" :options="readerVoices" dense outlined emit-value map-options
-            label="Reading voice" :loading="!!voiceStatus" :title="voiceStatus" hide-bottom-space
-            class="col-auto" />
           <div id="reader-lookup-sidebar" class="personal-reader__sidebar-lookup" />
           <div class="personal-reader__sidebar-navigation">
             <nav class="personal-reader__sidebar-page-row" aria-label="Book navigation">
