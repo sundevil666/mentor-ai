@@ -567,6 +567,9 @@
               <span :style="{ width: `${dailyReadingProgressRatio * 100}%` }" />
             </div>
           </section>
+          <q-select v-model="readerVoice" :options="readerVoices" dense outlined emit-value map-options
+            label="Reading voice" :loading="!!voiceStatus" :hint="voiceStatus" hide-bottom-space
+            class="col-auto" />
           <div id="reader-lookup-sidebar" class="personal-reader__sidebar-lookup" />
           <div class="personal-reader__sidebar-navigation">
             <nav class="personal-reader__sidebar-page-row" aria-label="Book navigation">
@@ -690,7 +693,7 @@ import { listBookReadingAnalytics, recordBookReadingAnalytics } from 'src/servic
 import { calibrateReaderFromBooks, predictBookFit, predictUnseenBookFit } from 'src/services/reader-book-calibration';
 import { bookReaderDifficultyRatingLabel, personalBookAction, personalBookKanbanColumn, personalBookReadingStatus, personalBookReadingStatusLabel, sortPersonalBooksNewestFirst, type PersonalBookKanbanColumn, type PersonalBookReadingStatus } from 'src/services/personal-book-status';
 import { readerWordContext } from 'src/services/reader-word-context';
-import { speakWithPreferredVoice, speakWithSystemVoice } from 'src/services/speech-synthesis';
+import { stopSystemSpeech, speakWithSystemVoice } from 'src/services/speech-synthesis';
 import { createDailyReadingProgress, dailyReadingTargetWords, dailyWordsRead, localReadingDate, millisecondsUntilNextReadingDay, prepareDailyReadingProgress, recordDailyReadWords, type DailyReadingProgress } from 'src/services/daily-reading-progress';
 import { ReadingPageSpeech, type ReadingPageWord } from 'src/services/reading-page-speech';
 import { readReadingPageSummaries, saveReadingPageSummary } from 'src/services/reading-page-speech-outbox';
@@ -1901,6 +1904,45 @@ async function saveReaderLookup(lookup: ReaderTextLookup, requestId: number) {
     lookup: { ...lookup, phonetic: readerPhonetic.value ?? lookup.phonetic },
   });
 }
+const readerVoices = [
+  { label: 'System', value: 'system' },
+  { label: 'Kokoro · Heart', value: 'af_heart' },
+  { label: 'Kokoro · Bella', value: 'af_bella' },
+  { label: 'Kokoro · Michael', value: 'am_michael' },
+];
+const voiceKey = 'mentor-ai:reader-voice';
+const readerVoice = ref(readerVoices.find(v => v.value === localStorage.getItem(voiceKey))?.value ?? 'system');
+const voiceStatus = ref('');
+let voiceWorker: Worker | undefined;
+let voiceContext: AudioContext | undefined;
+let voiceSource: AudioBufferSourceNode | undefined;
+let restoreReaderMic: (() => void) | undefined;
+let voiceRequest = 0;
+function stopReaderVoice() {
+  voiceRequest++;
+  voiceStatus.value = '';
+  stopSystemSpeech();
+  if (voiceSource) {
+    voiceSource.stop();
+    restoreReaderMic?.();
+    restoreReaderMic = undefined;
+    voiceSource = undefined;
+  }
+}
+function releaseReaderVoice() {
+  stopReaderVoice();
+  voiceWorker?.terminate();
+  voiceWorker = undefined;
+  void voiceContext?.close();
+  voiceContext = undefined;
+}
+watch(readerVoice, value => {
+  stopReaderVoice();
+  localStorage.setItem(voiceKey, value);
+});
+watch(readingMode, active => { if (!active) releaseReaderVoice(); });
+onBeforeUnmount(releaseReaderVoice);
+
 async function speakReaderText(text: string, recordInteraction = true) {
   const book = selectedBook.value;
   if (recordInteraction && book) {
@@ -1919,26 +1961,54 @@ async function speakReaderText(text: string, recordInteraction = true) {
   const restoreMicrophone = () => {
     microphoneTracks.forEach((track) => { if (track.readyState === 'live') track.enabled = true; });
   };
-  let fallbackStarted = false;
-  const playFallback = async () => {
-    if (fallbackStarted) return;
-    fallbackStarted = true;
-    restoreMicrophone();
-    const played = await speakWithPreferredVoice(text, {
-      mediaTitle: `Book: ${selectedBook.value?.title ?? 'selected text'}`,
-      temporary: true,
-    });
-    if (!played) Notify.create({ type: 'warning', message: 'Pronunciation is unavailable right now.' });
+  stopReaderVoice();
+  const id = voiceRequest;
+  const system = () => {
+    const unavailable = () => Notify.create({ type: 'warning', message: 'Pronunciation is unavailable right now.' });
+    if (!speakWithSystemVoice(text, { onStart: muteMicrophone, onEnd: restoreMicrophone, onError: unavailable })) unavailable();
   };
-  const systemVoiceStarted = speakWithSystemVoice(text, {
-    onStart: () => {
-      muteMicrophone();
-    },
-    onEnd: restoreMicrophone,
-    onError: () => { void playFallback(); },
-  });
-  if (systemVoiceStarted) return;
-  await playFallback();
+  if (readerVoice.value === 'system') return system();
+  const fallback = () => {
+    if (id !== voiceRequest) return;
+    releaseReaderVoice();
+    Notify.create({ type: 'warning', message: 'Kokoro unavailable. Using system voice.' });
+    system();
+  };
+  try {
+    voiceStatus.value = 'Loading Kokoro…';
+    const context = voiceContext ??= new AudioContext();
+    await context.resume();
+    if (id !== voiceRequest) return;
+    const worker = voiceWorker ??= new Worker(new URL('../services/reader-kokoro.worker.ts', import.meta.url), { type: 'module' });
+    worker.onerror = fallback;
+    worker.onmessage = ({ data }) => {
+      if (data.id !== id || id !== voiceRequest) return;
+      if (data.failed) return fallback();
+      if (data.generating) {
+        voiceStatus.value = 'Preparing audio…';
+        return;
+      }
+      voiceStatus.value = '';
+      try {
+        const buffer = context.createBuffer(1, data.samples.length, data.rate);
+        buffer.copyToChannel(data.samples, 0);
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(context.destination);
+        source.onended = () => {
+          if (voiceSource !== source) return;
+          voiceSource = undefined;
+          restoreReaderMic = undefined;
+          restoreMicrophone();
+        };
+        source.start();
+        voiceSource = source;
+        restoreReaderMic = restoreMicrophone;
+        muteMicrophone();
+      } catch { fallback(); }
+    };
+    worker.postMessage({ id, text, voice: readerVoice.value });
+  } catch { fallback(); }
 }
 function clearReaderLookup() {
   readerLookupRequestId += 1;

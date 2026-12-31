@@ -63,13 +63,16 @@ export function resolveSpeechApiBaseUrl(
   return configuredBaseUrl ?? (isDevelopment ? 'http://localhost:4000' : '');
 }
 
+export function stopSystemSpeech() {
+  if (!activeSystemSpeechCleanup) return;
+  activeSystemSpeechCleanup(false, false);
+  window.speechSynthesis.cancel();
+}
+
 export function speakWithSystemVoice(text: string, handlers: SystemSpeechHandlers = {}) {
   const trimmedText = text.trim();
   if (!trimmedText || typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return false;
-  if (activeSystemSpeechCleanup) {
-    activeSystemSpeechCleanup(false, false);
-    window.speechSynthesis.cancel();
-  }
+  stopSystemSpeech();
   const utterance = new SpeechSynthesisUtterance(trimmedText);
   utterance.lang = 'en-US';
   utterance.rate = 0.88;
