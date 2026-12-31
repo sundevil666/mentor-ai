@@ -327,7 +327,7 @@
                   :disable="exerciseNavigation.nextDisabled"
                   @click="submit"
                 />
-                <q-btn class="dialogue-drill__play-button" color="primary" flat icon="volume_up" round @click="playAudio">
+                <q-btn class="dialogue-drill__play-button" color="primary" flat icon="volume_up" round :loading="hintStarting" @click="playAudio">
                   <q-tooltip>Play native answer</q-tooltip>
                 </q-btn>
                 <span class="dialogue-drill__recorder-status">
@@ -386,7 +386,7 @@
                 <div class="exercise-workspace__heading"><q-icon name="forum" size="20px" /><h2>Твой ответ</h2></div>
 
               <div v-if="currentExercise.audioText" class="audio-row">
-                <q-btn color="primary" flat icon="volume_up" round @click="playAudio">
+                <q-btn color="primary" flat icon="volume_up" round :loading="hintStarting" @click="playAudio">
                   <q-tooltip>Play audio</q-tooltip>
                 </q-btn>
                 <span
@@ -695,6 +695,8 @@
 
 <script setup lang="ts">
 import type { GeneratedLesson, LearningContext, PreferredLessonDevice } from '@mentor-ai/shared';
+import { Notify } from 'quasar';
+import { playHint, prepareHint, releaseHintVoice } from 'src/services/lesson-hint-voice';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import {
   clampIndex,
@@ -846,6 +848,7 @@ const isExerciseAnswerVisible = ref(false);
 const activeWordIndex = ref(0);
 const activeWordEndIndex = ref(0);
 const activeExercisePlaybackProgress = ref(0);
+const hintStarting = ref(false);
 const activeAudioTotalSeconds = ref(0);
 const isListeningSpeaking = ref(false);
 const isListeningStarting = ref(false);
@@ -1658,6 +1661,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  releaseHintVoice();
   clearInterval(capacityTimer);
   clearTimeout(offlineLibraryRefreshTimer);
   stopListeningAudio();
@@ -1745,7 +1749,13 @@ watch(isListeningPlayer, (isActiveListeningPlayer) => {
   resetListeningPlayback();
 });
 
-watch(currentExercise, () => {
+watch(() => isListeningPlayer.value || appStore.isLessonComplete ? '' : currentExercisePlaybackText.value, text => {
+  if (text) prepareHint(text);
+}, { immediate: true });
+
+watch(currentExercise, (_, previous) => {
+  if (previous && previous.type !== 'listening-text') stopSpeech();
+  hintStarting.value = false;
   isExerciseAnswerVisible.value = false;
   activeExercisePlaybackProgress.value = 0;
   resetActiveAudioTiming();
@@ -2059,7 +2069,9 @@ async function playAudio() {
 
   if (text && isSpeechSynthesisAvailable()) {
     activeExercisePlaybackProgress.value = 0;
-    await speakWithPreferredVoice(text, {
+    hintStarting.value = true;
+    const started = await playHint(text, {
+      onError: () => Notify.create({ type: 'warning', message: 'Could not play the hint. Check your connection or change the voice in Settings.' }),
       voice: currentExercise.value?.audioVoice ?? 'mia',
       onTimeUpdate: (currentTime, duration) => {
         if (
@@ -2079,6 +2091,9 @@ async function playAudio() {
         }
       },
     });
+    if (currentExercise.value?.id !== exerciseId) return;
+    hintStarting.value = false;
+    if (!started) return;
   }
 
   await appStore.replayAudio();

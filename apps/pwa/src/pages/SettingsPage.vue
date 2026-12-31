@@ -144,10 +144,8 @@
           <q-icon name="record_voice_over" />
           <span>Voice</span>
         </div>
-        <div class="activity-signal">
-          <span>AI-generated voice · American English</span>
-          <strong>Same voice on every device</strong>
-        </div>
+        <q-select v-model="hintVoice" label="Lesson hints" outlined dense emit-value map-options
+          :options="hintVoices" @update:model-value="saveHintVoice" />
 
         <div class="voice-actions">
           <q-btn
@@ -180,8 +178,6 @@ import { useRouter } from 'vue-router';
 import {
   getSpeechModelStatus,
   isSpeechSynthesisAvailable,
-  preloadSpeech,
-  speakWithPreferredVoice,
   subscribeToSpeechModelStatus,
 } from 'src/services/speech-synthesis';
 import {
@@ -193,6 +189,7 @@ import {
 } from 'src/services/learning-context';
 import { clearLastRoutePreference } from 'src/services/user-preferences';
 import { lessonReminderSettings, saveLessonReminderSettings } from 'src/services/lesson-reminder';
+import { playHint, readHintVoice, releaseHintVoice, saveHintVoice } from 'src/services/lesson-hint-voice';
 import { useAppStore } from 'src/stores/app-store';
 import { fetchAppConfiguration, fetchCloudLessonReview } from 'src/services/api-client';
 import { formatDisplayDate } from 'src/services/date-format';
@@ -292,7 +289,12 @@ const voiceState = ref(getSpeechModelStatus());
 const unsubscribeVoiceStatus = subscribeToSpeechModelStatus(() => {
   voiceState.value = getSpeechModelStatus();
 });
-const voiceTestText = 'This is the voice for listening practice.';
+const hintVoice = ref(readHintVoice());
+const hintVoices = [
+  { label: 'Kokoro · Bella (US)', value: 'bella' },
+  { label: 'Original lesson voices', value: 'original' },
+];
+const voiceTestText = 'This is how your lesson hints will sound.';
 const shiftOptions: Array<{ label: string; value: WorkShift }> = [
   { label: 'Unknown', value: 'unknown' },
   { label: 'First shift', value: 'first' },
@@ -321,14 +323,16 @@ const voiceStatus = computed(() => {
   }
 
   if (voiceState.value.status === 'ready') {
-    return 'Ready. The model is cached for future lessons.';
+    return 'Ready.';
   }
 
   if (voiceState.value.status === 'error') {
     return 'The model could not load. Check the connection and try again.';
   }
 
-  return 'Fast neural voice. Generated audio is cached on this device.';
+  return hintVoice.value === 'bella'
+    ? 'Free on this device. The first use downloads Kokoro.'
+    : 'Uses the voices assigned to each exercise.';
 });
 const currentSuggestion = computed(() =>
   createCurrentActivitySuggestion(appStore.preferredWorkShift, appStore.activitySnapshots, new Date(), appStore.myShiftActivity),
@@ -358,7 +362,6 @@ onMounted(async () => {
 
   selectedShift.value = appStore.preferredWorkShift;
   await loadVersions();
-  void preloadSpeech(voiceTestText);
 });
 
 async function finishMyShiftCallback() {
@@ -417,6 +420,7 @@ async function loadVersions() {
 onUnmounted(() => {
   window.removeEventListener('mentor-ai:local-lessons-changed', refreshPendingLessonUploads);
   unsubscribeVoiceStatus();
+  releaseHintVoice();
 });
 
 function saveShift(value: WorkShift) {
@@ -429,7 +433,7 @@ function shiftLabel(shift: WorkShift | null) {
 }
 
 function testVoice() {
-  void speakWithPreferredVoice(voiceTestText);
+  void playHint(voiceTestText);
 }
 
 function returnToDashboard() {

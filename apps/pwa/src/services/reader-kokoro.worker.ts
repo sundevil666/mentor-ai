@@ -1,7 +1,7 @@
 import { KokoroTTS } from 'kokoro-js';
 
 let model: KokoroTTS | undefined;
-type Request = { id: number; warmup?: boolean; text?: string; voice: keyof KokoroTTS['voices'] };
+type Request = { id: number; warmup?: boolean; wav?: boolean; text?: string; voice: keyof KokoroTTS['voices'] };
 let pending: Request | undefined;
 let busy = false;
 const clips = new Map<string, { samples: Float32Array; rate: number }>();
@@ -13,7 +13,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
   if (busy) return;
   busy = true;
   while (pending) {
-    const { id, text, voice, warmup } = pending;
+    const { id, text, voice, warmup, wav } = pending;
     pending = undefined;
     try {
       model ??= await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
@@ -28,6 +28,11 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
         continue;
       }
       if (!text) throw new Error('Empty selection');
+      if (wav) {
+        const result = await model.generate(text, { voice });
+        self.postMessage({ id, wav: result.toBlob() });
+        continue;
+      }
       const key = voice + ':' + text;
       let clip = clips.get(key);
       if (!clip) {

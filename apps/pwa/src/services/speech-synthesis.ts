@@ -117,6 +117,7 @@ export function subscribeToSpeechModelStatus(listener: () => void) {
 export async function speakWithPreferredVoice(
   text: string,
   handlers: SpeechPlaybackHandlers = {},
+  localAudio?: (text: string) => Promise<Blob>,
 ) {
   const trimmedText = text.trim();
 
@@ -130,9 +131,10 @@ export async function speakWithPreferredVoice(
 
   try {
     const voice = handlers.voice ?? 'mia';
-    const generated = await generateSpeech(trimmedText, voice);
+    if (localAudio) setModelStatus('generating', 0);
+    const generated = localAudio ? await localAudio(trimmedText) : await generateSpeech(trimmedText, voice);
 
-    if (handlers.temporary) {
+    if (!localAudio && handlers.temporary) {
       await deleteGeneratedSpeech(trimmedText, voice);
     }
 
@@ -311,6 +313,7 @@ export async function resumeSpeech() {
 export function stopSpeech() {
   activeRequestId += 1;
   stopActiveAudio();
+  if (modelStatus === 'generating') setModelStatus('idle', 0);
 }
 
 function generateSpeech(text: string, voice: SpeechVoiceProfile = 'mia') {
