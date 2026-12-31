@@ -2,28 +2,38 @@ import { readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const outputAssetsDir = resolve('apps/pwa/dist/pwa/assets');
-const wasmFilePattern = /^ort-wasm-simd-threaded\.asyncify-[A-Za-z0-9_-]+\.wasm$/;
-const bundledWasmReferencePattern = /\/assets\/ort-wasm-simd-threaded\.asyncify-[A-Za-z0-9_-]+\.wasm/g;
-const wasmCdnUrl = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.26.0-dev.20260416-b7804b056c/dist/ort-wasm-simd-threaded.asyncify.wasm';
-
+// Kokoro and the existing speech recognizer use different ONNX Runtime builds.
+const runtimeVersions = {
+  asyncify: '1.26.0-dev.20260416-b7804b056c',
+  jsep: '1.22.0-dev.20250409-89f8206ba4',
+};
 const outputFiles = readdirSync(outputAssetsDir);
-const wasmFiles = outputFiles.filter((file) => wasmFilePattern.test(file));
-let replacedReferences = 0;
+const replacements = Object.entries(runtimeVersions).map(([variant, version]) => {
+  const name = `ort-wasm-simd-threaded.${variant}`;
+  const files = outputFiles.filter(file => file.startsWith(`${name}-`) && file.endsWith('.wasm'));
+  if (files.length !== 1) throw new Error(`Expected one ${name} asset, found ${files.length}.`);
+  return {
+    file: files[0],
+    url: `https://cdn.jsdelivr.net/npm/onnxruntime-web@${version}/dist/${name}.wasm`,
+    count: 0,
+  };
+});
 
-for (const file of outputFiles.filter((name) => name.endsWith('.js'))) {
+for (const file of outputFiles.filter(name => name.endsWith('.js'))) {
   const path = join(outputAssetsDir, file);
   const source = readFileSync(path, 'utf8');
-  const optimized = source.replace(bundledWasmReferencePattern, () => {
-    replacedReferences += 1;
-    return wasmCdnUrl;
-  });
+  let optimized = source;
+  for (const asset of replacements) {
+    optimized = optimized.replaceAll(`/assets/${asset.file}`, () => {
+      asset.count++;
+      return asset.url;
+    });
+  }
   if (optimized !== source) writeFileSync(path, optimized);
 }
 
-for (const file of wasmFiles) unlinkSync(join(outputAssetsDir, file));
-
-if (wasmFiles.length !== 1 || replacedReferences === 0) {
-  throw new Error(`Unexpected ONNX Runtime output: ${wasmFiles.length} WASM assets and ${replacedReferences} references.`);
+for (const asset of replacements) {
+  if (!asset.count) throw new Error(`No bundled references to ${asset.file}.`);
+  unlinkSync(join(outputAssetsDir, asset.file));
+  console.log(`Replaced ${asset.count} references to ${asset.file} with its pinned CDN URL.`);
 }
-
-console.log(`Replaced ${replacedReferences} bundled ONNX Runtime fallback references with the pinned CDN URL; removed the WASM asset.`);
