@@ -568,7 +568,7 @@
             </div>
           </section>
           <q-select v-model="readerVoice" :options="readerVoices" dense outlined emit-value map-options
-            label="Reading voice" :loading="!!voiceStatus" :hint="voiceStatus" hide-bottom-space
+            label="Reading voice" :loading="!!voiceStatus" :title="voiceStatus" hide-bottom-space
             class="col-auto" />
           <div id="reader-lookup-sidebar" class="personal-reader__sidebar-lookup" />
           <div class="personal-reader__sidebar-navigation">
@@ -1936,11 +1936,36 @@ function releaseReaderVoice() {
   void voiceContext?.close();
   voiceContext = undefined;
 }
+function getVoiceWorker() {
+  return voiceWorker ??= new Worker(new URL('../services/reader-kokoro.worker.ts', import.meta.url), { type: 'module' });
+}
+function prepareReaderVoice() {
+  if (!readingMode.value || readerVoice.value === 'system') return;
+  const id = voiceRequest;
+  const finish = () => {
+    if (id === voiceRequest) voiceStatus.value = '';
+  };
+  try {
+    voiceStatus.value = 'Loading Kokoro…';
+    const worker = getVoiceWorker();
+    worker.onerror = () => {
+      if (id === voiceRequest) releaseReaderVoice();
+    };
+    worker.onmessage = ({ data }) => {
+      if (data.id === id) finish();
+    };
+    worker.postMessage({ id, voice: readerVoice.value, warmup: true });
+  } catch { finish(); }
+}
 watch(readerVoice, value => {
   stopReaderVoice();
   localStorage.setItem(voiceKey, value);
+  prepareReaderVoice();
 });
-watch(readingMode, active => { if (!active) releaseReaderVoice(); });
+watch(readingMode, active => {
+  if (active) prepareReaderVoice();
+  else releaseReaderVoice();
+});
 onBeforeUnmount(releaseReaderVoice);
 
 async function speakReaderText(text: string, recordInteraction = true) {
@@ -1975,19 +2000,15 @@ async function speakReaderText(text: string, recordInteraction = true) {
     system();
   };
   try {
-    voiceStatus.value = 'Loading Kokoro…';
     const context = voiceContext ??= new AudioContext();
     await context.resume();
     if (id !== voiceRequest) return;
-    const worker = voiceWorker ??= new Worker(new URL('../services/reader-kokoro.worker.ts', import.meta.url), { type: 'module' });
+    const worker = getVoiceWorker();
     worker.onerror = fallback;
     worker.onmessage = ({ data }) => {
       if (data.id !== id || id !== voiceRequest) return;
       if (data.failed) return fallback();
-      if (data.generating) {
-        voiceStatus.value = 'Preparing audio…';
-        return;
-      }
+      if (data.generating) return;
       voiceStatus.value = '';
       try {
         const buffer = context.createBuffer(1, data.samples.length, data.rate);
